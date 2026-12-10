@@ -57,7 +57,7 @@ button{cursor:pointer}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--coral);color:#fff;font-size:12px;line-height:20px;margin-left:4px}
 </style>
 <div class="stage">
-<p class="note">Demo with made-up residents. Please don’t type real names or personal information.<span id="aiNote"> AI and voice features only work in the claude.ai version.</span></p>
+<p class="note">Demo with made-up residents. Please don’t type real names or personal information.<span id="aiNote"> AI features only work in the claude.ai version.</span></p>
 <div class="phone" id="phone">
 <header class="top">
 <div class="brand"><span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><h1>CareCompanion</h1></div>
@@ -136,8 +136,11 @@ textarea{min-height:90px;resize:vertical}
 .aibox .ans{margin:12px 0 0;font-size:18px;white-space:pre-wrap}
 .aibox .why{margin:8px 0 0;font-size:14px;color:var(--soft)}
 .askrow{display:flex;gap:8px;margin-top:10px}
+.vbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;font-size:18px;margin-top:10px}
+.vbtn svg{width:24px;height:24px;flex:none}
+.vbtn.on{background:var(--coral);color:#fff}
 .askrow input{flex:1}
-.icon{border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-width:48px;min-height:48px;display:grid;place-items:center;color:var(--blue);flex:none}
+.icon{border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-width:56px;min-height:56px;display:grid;place-items:center;color:var(--blue);flex:none}
 .icon svg{width:22px;height:22px}
 .icon.on{background:var(--coral);border-color:var(--coral);color:#fff}
 .away{background:var(--tint);color:var(--blue)}
@@ -246,7 +249,8 @@ const isAway=r=>AWAY.includes(r.loc);
 const isStale=r=>!isAway(r)&&Date.now()-r.at>STALE;
 const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
-let AI=null,DICT=null,TTS=null;
+let AI=null,DICT=null,TTS=null,DICT_BROWSER=false,sent=null;
+const rule={q:'',a:''};
 const ai={ask:'',ans:'',busy:false,sum:'',sumBusy:false,fill:false,fillBusy:false,err:''};
 let dictOn=false,ttsOn=false,imgOK=false;
 const LANGS=[['en','English','English'],['es','Español','Spanish'],['ur','اردو · Urdu','Urdu'],['hi','हिन्दी · Hindi','Hindi'],['zh','中文 · Chinese','Simplified Chinese'],['tl','Tagalog','Tagalog']];
@@ -273,10 +277,11 @@ function today(){
   const n=nowMin(),d=new Date();
   const date=d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
   const hi=role==='res'?'Good '+(d.getHours()<12?'morning':d.getHours()<17?'afternoon':'evening')+', Dorothy':'Today’s activities';
-  const talkBtn=AI&&DICT?`<button class="btn wide ${talk.on?'':''}" id="talk" style="min-height:64px;font-size:20px;margin-bottom:12px;${talk.on?'background:var(--coral);color:#fff':''}">${MIC.replace('<svg','<svg width="24" height="24" style="vertical-align:-5px;margin-right:8px"')}${talk.on?'Listening… tap when you’re done':'Talk to CareCompanion'}</button>${talk.on?`<p class="why" id="talkLive" style="font-size:16px;margin:0 0 10px">${esc((talk.text+' '+talk.part).trim())||'Say something like: what’s for activities after lunch?'}</p>`:''}`:'';
+  const talkBtn=DICT?`<button class="btn wide ${talk.on?'':''}" id="talk" style="min-height:64px;font-size:20px;margin-bottom:12px;${talk.on?'background:var(--coral);color:#fff':''}">${MIC.replace('<svg','<svg width="24" height="24" style="vertical-align:-5px;margin-right:8px"')}${talk.on?'Listening… tap when you’re done':'Talk to CareCompanion'}</button>${talk.on?`<p class="why" id="talkLive" style="font-size:16px;margin:0 0 10px">${esc((talk.text+' '+talk.part).trim())||(AI?'Say something like: what’s for activities after lunch?':'Say something like: what’s next today?')}</p>`:''}`:'';
   const langSel=AI?`<label class="row" style="margin:0 0 12px;font-size:15px;color:var(--soft);justify-content:flex-start;gap:10px">Answers in <select id="lang" style="border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px">${LANGS.map(l=>`<option value="${l[0]}" ${l[0]===lang?'selected':''}>${l[1]}</option>`).join('')}</select></label>`:'';
-  const box=role==='res'&&(AI||TTS)?`<div class="aibox"><b style="display:block;margin-bottom:10px"><span class="aip">AI</span>Ask about today</b>${langSel}${talkBtn}
-    <div class="askrow" style="margin-top:0">${AI?`<input type="text" id="askq" placeholder="Or type: what’s on this afternoon?" value="${esc(ai.ask)}" aria-label="Ask about today"><button class="btn ${ai.busy?'busy':''}" id="askGo">${ai.busy?'…':'Ask'}</button>`:''}${TTS?`<button class="icon ${ttsOn?'on':''}" id="readDay" aria-label="${ttsOn?'Stop reading':'Read today aloud'}" title="Read today aloud">${SPK}</button>`:''}</div>
+  const box=role==='res'&&(AI||TTS||DICT)?`<div class="aibox"><b style="display:block;margin-bottom:10px">${AI?'<span class="aip">AI</span>Ask about today':'Ask about today'}</b>${langSel}${talkBtn}
+    <div class="askrow" style="margin-top:0">${AI?`<input type="text" id="askq" placeholder="Or type: what’s on this afternoon?" value="${esc(ai.ask)}" aria-label="Ask about today"><button class="btn ${ai.busy?'busy':''}" id="askGo">${ai.busy?'…':'Ask'}</button>`:''}</div>${TTS?`<button class="btn ghost vbtn ${ttsOn?'on':''}" id="readDay">${SPK}${ttsOn?'Stop reading':'Read today aloud'}</button>`:''}
+    ${!AI&&rule.a?`<p class="why" style="font-size:15px;margin:12px 0 0">You said: “${esc(rule.q)}”</p>${sayRow('rule',rule.a,'en')}`:''}${!AI&&DICT&&DICT_BROWSER?`<p class="why">Talk answers come from today’s schedule, by fixed rules. Your browser (Apple or Google) turns your voice into text.</p>`:''}
     ${ai.ans?sayRow('ans',ai.ans,lang):''}
     ${AI?`<button class="btn ghost wide ${ai.tryBusy?'busy':''}" id="aiTry" style="margin-top:12px">${ai.tryBusy?'Thinking…':'Suggest something for me'}</button>${ai.tryTxt?sayRow('try',ai.tryTxt,lang):''}`:''}${ai.err&&tab==='today'?`<p class="why">${esc(ai.err)}</p>`:''}</div>`:'';
   return `<h2>${hi}</h2><p class="sub">${date}</p>`+box+S.acts.map(a=>{
@@ -284,7 +289,7 @@ function today(){
     const action=role==='res'
       ?(past?'<span class="pill p-done">Finished</span>':`<button class="btn ${go?'ok':'ghost'}" data-go="${a.id}" aria-pressed="${go}">${go?'✓ I’m going':'I’m going'}</button>`)
       :`<button class="pill p-asg" data-who="${a.id}" aria-expanded="${openAct===a.id}" style="border:0;min-height:36px;padding:4px 14px;font-size:15px">${a.going.length} going ${openAct===a.id?'▴':'▾'}</button>${openAct===a.id?`<p style="margin:10px 0 0;font-size:16px;color:var(--ink)">${a.going.length?a.going.map(id=>{const r=resBy(id);return r?esc(r.name)+' · '+r.room:''}).filter(Boolean).join('<br>'):'No one yet'}</p>`:''}`;
-    return `<div class="card act ${past?'past':''}"><div class="time">${fmt(a.t).replace(/ (AM|PM)/,'')}<small>${fmt(a.t).slice(-2)}</small></div><div><h4>${a.name}</h4><p>${a.where}</p>${action}</div></div>`}).join('')+(role==='res'?`<div class="card" style="margin-top:20px"><label class="lbl" for="wish" style="margin-top:0">What would you like to do next week?</label><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="wish" maxlength="300" placeholder="For example: a sing-along with songs from the 50s">${esc(wishDraft)}</textarea>${DICT?`<button class="icon ${dictOn&&dictTo==='wish'?'on':''}" id="wishMic" aria-label="${dictOn&&dictTo==='wish'?'Stop listening':'Say your wish instead of typing'}" title="Speak">${MIC}</button>`:''}</div><button class="btn wide" id="wishSend" style="margin-top:10px">Send my wish</button><p class="sub" style="margin:8px 0 0;font-size:14px">Staff use everyone’s wishes to plan next week.</p></div>`:'');
+    return `<div class="card act ${past?'past':''}"><div class="time">${fmt(a.t).replace(/ (AM|PM)/,'')}<small>${fmt(a.t).slice(-2)}</small></div><div><h4>${a.name}</h4><p>${a.where}</p>${action}</div></div>`}).join('')+(role==='res'?`<div class="card" style="margin-top:20px"><label class="lbl" for="wish" style="margin-top:0">What would you like to do next week?</label><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="wish" maxlength="300" placeholder="For example: a sing-along with songs from the 50s">${esc(wishDraft)}</textarea></div>${DICT?`<button class="btn ghost vbtn ${dictOn&&!talk.on&&dictTo==='wish'?'on':''}" id="wishMic">${MIC}${dictOn&&!talk.on&&dictTo==='wish'?'Listening… tap to stop':'Say your wish instead of typing'}</button>`:''}<button class="btn wide" id="wishSend" style="margin-top:10px">Send my wish</button><p class="sub" style="margin:8px 0 0;font-size:14px">Staff use everyone’s wishes to plan next week.</p></div>`:'');
 }
 const CATS=['Plumbing','Lights','Heating / AC','TV / Phone','Door / Lock','Other'];
 const PILL={new:'<span class="pill p-new">New</span>',asg:'<span class="pill p-asg">Assigned</span>',done:'<span class="pill p-done">Done</span>'};
@@ -297,9 +302,10 @@ function reqs(){
   if(role==='res'){
     const mine=S.reqs.filter(r=>r.by===ME).sort((a,b)=>b.at-a.at);
     return `<h2>Ask for a repair</h2><p class="sub">Room 214 · we’ll let you know when it’s fixed</p>
+    ${sent?`<div class="card" style="border-color:var(--green);background:var(--greenBg)"><b style="color:var(--green)">✓ Sent to staff</b><p style="margin:6px 0 0">${esc(sent.cat)}${sent.urgent?' · Urgent':''}: ${esc(sent.text)}</p>${TTS?`<button class="btn ghost vbtn" data-say="sent">${SPK}Read it aloud</button>`:''}</div>`:''}
     <div class="card"><span class="lbl" style="margin-top:0">What needs fixing?</span><div class="chips">${CATS.map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${draft.cat===c}">${c}</button>`).join('')}</div>
     <label class="lbl" for="rtext">Tell us in your own words</label>
-    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="rtext" maxlength="500" placeholder="For example: the light by my bed keeps going on and off">${esc(draft.text)}</textarea>${DICT?`<button class="icon ${dictOn&&!talk.on&&dictTo==='repair'?'on':''}" id="mic" aria-label="${dictOn?'Stop listening':'Say it instead of typing'}" title="Speak">${MIC}</button>`:''}</div>
+    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="rtext" maxlength="500" placeholder="For example: the light by my bed keeps going on and off">${esc(draft.text)}</textarea></div>${DICT?`<button class="btn ghost vbtn ${dictOn&&!talk.on&&dictTo==='repair'?'on':''}" id="mic">${MIC}${dictOn&&!talk.on&&dictTo==='repair'?'Listening… tap to stop':'Speak instead of typing'}</button>`:''}
     ${AI?`<button class="btn ghost wide ${ai.fillBusy?'busy':''}" id="aiFill" style="margin-top:10px"><span class="aip">AI</span>${ai.fillBusy?'Reading your words…':'Fill this in for me'}</button>`:''}
     ${AI&&imgOK?`<label class="btn ghost wide ${ai.photoBusy?'busy':''}" for="photo" style="display:flex;align-items:center;justify-content:center;margin-top:10px;cursor:pointer"><span class="aip">AI</span>${ai.photoBusy?'Looking at your photo…':'Show us with a photo'}</label><input type="file" id="photo" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0">${ai.photoUrl?`<img src="${ai.photoUrl}" alt="Your photo of the problem" style="width:100%;max-height:180px;object-fit:cover;border-radius:14px;margin-top:10px">`:''}`:''}
     ${ai.fill?`<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><p class="sub" style="margin:0;font-size:15px;flex:1">AI picked the type and wrote a clear note for maintenance. Check it, change anything, then send.</p>${sayBtn('fill','Here is what we will send. '+draft.cat+(draft.urgent?', urgent':'')+'. '+draft.text,'en')}</div>`:''}${ai.err&&tab==='reqs'?`<p class="sub" style="margin:8px 0 0;font-size:15px">${esc(ai.err)}</p>`:''}
@@ -487,7 +493,7 @@ function render(){
 }
 let tt;
 function toast(msg){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.getElementById('phone').appendChild(el)}el.textContent=msg;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2200)}
-document.getElementById('me').onclick=e=>{if(e.target.id==='logout'){signed=false;pick=role;if(dictOn&&DICT)DICT.stop().catch(()=>{});if(ttsOn&&TTS)TTS.stop();render()}};
+document.getElementById('me').onclick=e=>{if(e.target.id==='logout'){signed=false;pick=role;rule.q='';rule.a='';sent=null;if(dictOn&&DICT)DICT.stop().catch(()=>{});if(ttsOn&&TTS)TTS.stop();render()}};
 document.getElementById('asRes').onclick=()=>{role='res';tab='today';render()};
 document.getElementById('asStaff').onclick=()=>{role='staff';tab='today';render()};
 document.getElementById('asFam').onclick=()=>{role='fam';tab='fam';render()};
@@ -508,11 +514,12 @@ main.onclick=e=>{
   if(t.dataset.pick){pick=t.dataset.pick;loginErr='';render();const i=document.getElementById('code');if(i)i.focus();return}
   if(t.id==='signIn'){signIn();return}
   if(t.dataset.go){const a=S.acts.find(x=>x.id===t.dataset.go);const i=a.going.indexOf(ME);if(i<0){a.going.push(ME);toast('You’re on the list for '+a.name)}else a.going.splice(i,1);dbAdd('signups',{id:uuid(),resident_id:ME,activity_id:a.id,going:a.going.includes(ME)});save();render()}
-  else if(t.dataset.cat){draft.cat=t.dataset.cat;render()}
+  else if(t.dataset.cat){draft.cat=t.dataset.cat;sent=null;render()}
   else if(t.id==='send'){
     if(!draft.cat){toast('Pick what needs fixing first');return}
     const nr={id:uuid(),by:ME,cat:draft.cat,text:(draft.text.trim()||'No details given.').slice(0,500),urgent:draft.urgent,st:'new',at:Date.now()};
     S.reqs.push(nr);dbAdd('requests',{id:nr.id,resident_id:ME,category:nr.cat,details:nr.text,urgent:nr.urgent});
+    sent={cat:nr.cat,text:nr.text,urgent:nr.urgent};sayTxt.sent='Your request was sent to staff. '+nr.cat+(nr.urgent?', urgent':'')+'. '+nr.text+(/[.!?]$/.test(nr.text)?'':'.')+' We will let you know when it is fixed.';sayCode.sent='en';
     draft={cat:'',text:'',urgent:false};ai.fill=false;save();render();toast(DB?'Request saved. Staff see it on their phones now.':'Request sent. Staff can see it now.')
   }
   else if(t.dataset.adv){const r=S.reqs.find(x=>x.id===t.dataset.adv);r.st=r.st==='new'?'asg':'done';dbStatus(r.id,r.st);save();render();toast(r.st==='done'?'Marked done. The resident sees it.':'Assigned to maintenance')}
@@ -524,7 +531,8 @@ main.onclick=e=>{
   else if(t.id==='talk'){
     if(talk.on){DICT.stop().catch(()=>{});return}
     if(ttsOn)TTS.stop();
-    talk.on=true;talk.text='';talk.part='';
+    if(TTS&&TTS.unlock)TTS.unlock();
+    talk.on=true;talk.text='';talk.part='';rule.q='';rule.a='';
     DICT.start().catch(e=>{talk.on=false;render();toast(e&&e.code==='not_granted'?'Microphone is off. You can type instead.':'Could not start listening')});
     render();
   }
@@ -685,13 +693,85 @@ async function aiSum(){
 }
 render();
 startDb();
+// ---- Voice. Inside claude.ai, Claude's own read-aloud and dictation are used (wired below).
+// Everywhere else, the browser's built-in Web Speech API is used: no AI, no key, nothing installed.
+// A browser that lacks a tool gets no button for it. ----
+let ttsWired=0,dictWired=0;
+function wireTTS(t){
+  const me=++ttsWired;if(TTS&&TTS.stop)TTS.stop();TTS=t;
+  t.onState(({state})=>{if(me!==ttsWired)return;ttsOn=state==='speaking';render()});render();
+}
+function wireDict(d){
+  const me=++dictWired;DICT=d;
+  d.onPartial(({text})=>{if(me!==dictWired||!talk.on)return;talk.part=text;const el=document.getElementById('talkLive');if(el)el.textContent=(talk.text+' '+text).trim()});
+  d.onFinal(({text})=>{if(me!==dictWired)return;if(talk.on){talk.text=(talk.text+' '+text).trim();talk.part='';return}if(dictTo==='wish'){wishDraft=(wishDraft?wishDraft.trim()+' ':'')+text;const w=document.getElementById('wish');if(w)w.value=wishDraft;return}draft.text=(draft.text?draft.text.trim()+' ':'')+text;const el=document.getElementById('rtext');if(el)el.value=draft.text});
+  d.onState(({state})=>{if(me!==dictWired)return;dictOn=state==='listening';if(state==='idle'&&talk.on){talk.on=false;const q=(talk.text+' '+talk.part).trim();talk.part='';
+    if(q&&AI){ai.ask=q;render();askToday(true);return}
+    if(q){rule.q=q;rule.a=ruleAnswer(q);render();speak(rule.a,'en');return}
+    if(!AI)toast('I didn’t hear anything. Tap Talk and try again.')}
+    render()});
+  render();
+}
+function browserTTS(){
+  const ss=window.speechSynthesis;
+  if(!ss||typeof window.SpeechSynthesisUtterance!=='function')return null;
+  const cbs=[];const set=st=>cbs.forEach(f=>f({state:st}));
+  return {
+    speak(txt,o){return new Promise(res=>{ss.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang=(o&&o.language)||'en-US';u.rate=0.9;
+      u.onstart=()=>set('speaking');u.onend=u.onerror=()=>{set('idle');res()};ss.speak(u)})},
+    stop(){ss.cancel();set('idle')},
+    unlock(){try{ss.cancel();const u=new SpeechSynthesisUtterance(' ');u.volume=0;ss.speak(u)}catch(e){}},
+    onState(f){cbs.push(f)}
+  };
+}
+function browserDict(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(typeof R!=='function')return null;
+  const P=[],F=[],St=[];let rec=null;
+  const state=x=>St.forEach(f=>f({state:x}));
+  return {
+    start(){return new Promise((res,rej)=>{
+      try{
+        rec=new R();rec.lang='en-US';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+        rec.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}
+          if(part)P.forEach(f=>f({text:part}));if(fin.trim())F.forEach(f=>f({text:fin.trim()}))};
+        rec.onerror=e=>{
+          if(e.error==='not-allowed')toast('Microphone is off. You can type instead.');
+          else if(['network','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){toast('Speaking isn’t available in this browser. Please type instead.');setTimeout(()=>{DICT=null;dictOn=false;talk.on=false;render()},0)}
+        };
+        rec.onend=()=>{rec=null;state('idle')};
+        rec.start();state('listening');res();
+      }catch(e){rec=null;rej(e)}
+    })},
+    stop(){try{if(rec)rec.stop()}catch(e){}return Promise.resolve()},
+    onPartial(f){P.push(f)},onFinal(f){F.push(f)},onState(f){St.push(f)}
+  };
+}
+// Talk answers by fixed rules: look for keywords, then read the matching part of today's schedule.
+// Time windows (design choices for the demo): morning before 12:00 PM, afternoon / after lunch
+// 1:00 to 5:00 PM, evening / tonight from 5:00 PM.
+const ACT_WORDS={a1:['stretch','exercise'],a2:['coffee','news'],a3:['watercolor','water color','painting','paint','art'],a4:['bingo'],a5:['movie','film']};
+const sayAct=a=>`At ${fmt(a.t)}, ${a.name}, in the ${a.where}.`;
+function ruleAnswer(q){
+  const s=' '+q.toLowerCase().replace(/['’]/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ')+' ',n=nowMin();
+  const has=w=>s.includes(' '+w+' ')||s.includes(' '+w);
+  const named=S.acts.filter(a=>(ACT_WORDS[a.id]||[]).some(has));
+  if(named.length)return named.map(a=>a.t+60<n?`${a.name} was at ${fmt(a.t)} today. It has finished.`:sayAct(a)).join(' ');
+  const left=S.acts.filter(a=>a.t+60>=n);
+  const win=(from,to,label)=>{const l=left.filter(a=>a.t>=from&&a.t<to);return l.length?`${label}: `+l.map(sayAct).join(' '):`There’s nothing on ${label.toLowerCase()}.`};
+  if(has('next')){const nx=S.acts.find(a=>a.t>n);return nx?'Next is '+nx.name+'. '+sayAct(nx):'There’s nothing else on today’s schedule. See you tomorrow.'}
+  if(has('after lunch')||has('afternoon'))return win(780,1020,'This afternoon');
+  if(has('morning'))return win(0,720,'This morning');
+  if(has('evening')||has('tonight')||has('night'))return win(1020,1440,'This evening');
+  if(has('today')||has('whats on')||has('what is on')||has('schedule')||has('activities')||has('happening'))
+    return left.length?'Here is what’s left today. '+left.map(sayAct).join(' '):'All of today’s activities are finished. See you tomorrow.';
+  return 'Try asking what’s next today.';
+}
+{const bt=browserTTS();if(bt)wireTTS(bt);const bd=browserDict();if(bd){DICT_BROWSER=true;wireDict(bd)}}
 if(window.claude&&typeof window.claude.use==='function'){
   claude.use('sample').then(s=>{if(!s)return;AI=s;const n=document.getElementById('aiNote');if(n)n.hidden=true;render();Promise.resolve(s.limits&&s.limits()).then(l=>{if(l&&l.images){imgOK=true;render()}}).catch(()=>{})}).catch(()=>{});
-  claude.use('tts').then(t=>{if(!t)return;TTS=t;t.onState(({state})=>{ttsOn=state==='speaking';render()});render()}).catch(()=>{});
-  claude.use('dictation').then(d=>{if(!d)return;DICT=d;
-    d.onPartial(({text})=>{if(!talk.on)return;talk.part=text;const el=document.getElementById('talkLive');if(el)el.textContent=(talk.text+' '+text).trim()});
-    d.onFinal(({text})=>{if(talk.on){talk.text=(talk.text+' '+text).trim();talk.part='';return}if(dictTo==='wish'){wishDraft=(wishDraft?wishDraft.trim()+' ':'')+text;const w=document.getElementById('wish');if(w)w.value=wishDraft;return}draft.text=(draft.text?draft.text.trim()+' ':'')+text;const el=document.getElementById('rtext');if(el)el.value=draft.text});
-    d.onState(({state})=>{dictOn=state==='listening';if(state==='idle'&&talk.on){talk.on=false;const q=(talk.text+' '+talk.part).trim();talk.part='';if(q){ai.ask=q;render();askToday(true);return}}render()});render()}).catch(()=>{});
+  claude.use('tts').then(t=>{if(t)wireTTS(t)}).catch(()=>{});
+  claude.use('dictation').then(d=>{if(d){DICT_BROWSER=false;wireDict(d)}}).catch(()=>{});
 }
 setInterval(()=>{if(!sheet.classList.contains('open')&&document.activeElement?.tagName!=='TEXTAREA'&&document.activeElement?.tagName!=='INPUT')render()},60000);
 }
