@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CareCompanion AI prototype</title>
-<meta name="claude:search" content="A clickable phone app prototype for an assisted living community, with made-up residents. Switch between a resident view and a staff view to see today's activities, send and track maintenance requests, and check in to a location so staff know where residents are. Built-in AI turns a resident’s spoken or typed words into a repair request, answers questions about the day, reads the schedule aloud and writes a staff shift summary. Large, high-contrast type and a built-in feedback button.">
+<title>CareCompanion AI</title>
+<meta name="description" content="CareCompanion AI: a demo phone app for an assisted living community, with made-up residents. ARCH 326 final project.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 /* VOICE: calm, warm, plain-spoken; built for older eyes and busy staff.
@@ -57,7 +57,7 @@ button{cursor:pointer}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--coral);color:#fff;font-size:12px;line-height:20px;margin-left:4px}
 </style>
 <div class="stage">
-<p class="note">Prototype with made-up residents and data. Nothing here is real. AI features use Claude.</p>
+<p class="note">Demo with made-up residents. Please don’t type real names or personal information.<span id="aiNote"> AI and voice features only work in the claude.ai version.</span></p>
 <div class="phone" id="phone">
 <header class="top">
 <div class="brand"><span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><h1>CareCompanion</h1></div>
@@ -83,7 +83,7 @@ button{cursor:pointer}
 </style>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="panel" id="panel"></div></div>
 </div>
-<p class="note"><button id="reset" style="border:0;background:none;color:var(--blue);text-decoration:underline;font-size:14px;min-height:44px">Reset the demo</button></p>
+<p class="note"><button id="reset" style="border:0;background:none;color:var(--blue);text-decoration:underline;font-size:14px;min-height:44px">Reset the demo on this device</button></p>
 </div>
 
 <style>
@@ -160,6 +160,7 @@ textarea{min-height:90px;resize:vertical}
 .icard p b{color:var(--ink)}
 .h3{font-size:20px;margin:24px 0 10px}
 </style>
+<script src="config.js"></script>
 <script>
 {
 const pad=n=>String(n).padStart(2,'0');
@@ -227,7 +228,7 @@ function seed(){
 let S;
 try{S=JSON.parse(localStorage.getItem('cc-demo'))}catch(e){}
 if(!S||S.v!==5)S=seed();
-const save=()=>{try{localStorage.setItem('cc-demo',JSON.stringify(S))}catch(e){}};
+const save=()=>{if(DB)return;try{localStorage.setItem('cc-demo',JSON.stringify(S))}catch(e){}};
 let role='res',tab='today',draft={cat:'',text:'',urgent:false},q='';
 const resBy=id=>S.res.find(r=>r.id===id);
 const main=document.getElementById('main'),tabs=document.getElementById('tabs');
@@ -283,7 +284,7 @@ function today(){
     const action=role==='res'
       ?(past?'<span class="pill p-done">Finished</span>':`<button class="btn ${go?'ok':'ghost'}" data-go="${a.id}" aria-pressed="${go}">${go?'✓ I’m going':'I’m going'}</button>`)
       :`<button class="pill p-asg" data-who="${a.id}" aria-expanded="${openAct===a.id}" style="border:0;min-height:36px;padding:4px 14px;font-size:15px">${a.going.length} going ${openAct===a.id?'▴':'▾'}</button>${openAct===a.id?`<p style="margin:10px 0 0;font-size:16px;color:var(--ink)">${a.going.length?a.going.map(id=>{const r=resBy(id);return r?esc(r.name)+' · '+r.room:''}).filter(Boolean).join('<br>'):'No one yet'}</p>`:''}`;
-    return `<div class="card act ${past?'past':''}"><div class="time">${fmt(a.t).replace(/ (AM|PM)/,'')}<small>${fmt(a.t).slice(-2)}</small></div><div><h4>${a.name}</h4><p>${a.where}</p>${action}</div></div>`}).join('')+(role==='res'?`<div class="card" style="margin-top:20px"><label class="lbl" for="wish" style="margin-top:0">What would you like to do next week?</label><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="wish" placeholder="For example: a sing-along with songs from the 50s">${esc(wishDraft)}</textarea>${DICT?`<button class="icon ${dictOn&&dictTo==='wish'?'on':''}" id="wishMic" aria-label="${dictOn&&dictTo==='wish'?'Stop listening':'Say your wish instead of typing'}" title="Speak">${MIC}</button>`:''}</div><button class="btn wide" id="wishSend" style="margin-top:10px">Send my wish</button><p class="sub" style="margin:8px 0 0;font-size:14px">Staff use everyone’s wishes to plan next week.</p></div>`:'');
+    return `<div class="card act ${past?'past':''}"><div class="time">${fmt(a.t).replace(/ (AM|PM)/,'')}<small>${fmt(a.t).slice(-2)}</small></div><div><h4>${a.name}</h4><p>${a.where}</p>${action}</div></div>`}).join('')+(role==='res'?`<div class="card" style="margin-top:20px"><label class="lbl" for="wish" style="margin-top:0">What would you like to do next week?</label><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="wish" maxlength="300" placeholder="For example: a sing-along with songs from the 50s">${esc(wishDraft)}</textarea>${DICT?`<button class="icon ${dictOn&&dictTo==='wish'?'on':''}" id="wishMic" aria-label="${dictOn&&dictTo==='wish'?'Stop listening':'Say your wish instead of typing'}" title="Speak">${MIC}</button>`:''}</div><button class="btn wide" id="wishSend" style="margin-top:10px">Send my wish</button><p class="sub" style="margin:8px 0 0;font-size:14px">Staff use everyone’s wishes to plan next week.</p></div>`:'');
 }
 const CATS=['Plumbing','Lights','Heating / AC','TV / Phone','Door / Lock','Other'];
 const PILL={new:'<span class="pill p-new">New</span>',asg:'<span class="pill p-asg">Assigned</span>',done:'<span class="pill p-done">Done</span>'};
@@ -298,7 +299,7 @@ function reqs(){
     return `<h2>Ask for a repair</h2><p class="sub">Room 214 · we’ll let you know when it’s fixed</p>
     <div class="card"><span class="lbl" style="margin-top:0">What needs fixing?</span><div class="chips">${CATS.map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${draft.cat===c}">${c}</button>`).join('')}</div>
     <label class="lbl" for="rtext">Tell us in your own words</label>
-    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="rtext" placeholder="For example: the light by my bed keeps going on and off">${esc(draft.text)}</textarea>${DICT?`<button class="icon ${dictOn&&!talk.on&&dictTo==='repair'?'on':''}" id="mic" aria-label="${dictOn?'Stop listening':'Say it instead of typing'}" title="Speak">${MIC}</button>`:''}</div>
+    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="rtext" maxlength="500" placeholder="For example: the light by my bed keeps going on and off">${esc(draft.text)}</textarea>${DICT?`<button class="icon ${dictOn&&!talk.on&&dictTo==='repair'?'on':''}" id="mic" aria-label="${dictOn?'Stop listening':'Say it instead of typing'}" title="Speak">${MIC}</button>`:''}</div>
     ${AI?`<button class="btn ghost wide ${ai.fillBusy?'busy':''}" id="aiFill" style="margin-top:10px"><span class="aip">AI</span>${ai.fillBusy?'Reading your words…':'Fill this in for me'}</button>`:''}
     ${AI&&imgOK?`<label class="btn ghost wide ${ai.photoBusy?'busy':''}" for="photo" style="display:flex;align-items:center;justify-content:center;margin-top:10px;cursor:pointer"><span class="aip">AI</span>${ai.photoBusy?'Looking at your photo…':'Show us with a photo'}</label><input type="file" id="photo" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0">${ai.photoUrl?`<img src="${ai.photoUrl}" alt="Your photo of the problem" style="width:100%;max-height:180px;object-fit:cover;border-radius:14px;margin-top:10px">`:''}`:''}
     ${ai.fill?`<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><p class="sub" style="margin:0;font-size:15px;flex:1">AI picked the type and wrote a clear note for maintenance. Check it, change anything, then send.</p>${sayBtn('fill','Here is what we will send. '+draft.cat+(draft.urgent?', urgent':'')+'. '+draft.text,'en')}</div>`:''}${ai.err&&tab==='reqs'?`<p class="sub" style="margin:8px 0 0;font-size:15px">${esc(ai.err)}</p>`:''}
@@ -399,7 +400,7 @@ function family(){
   if(AI&&!ai.fam&&!ai.famBusy&&!ai.famTried){ai.famTried=true;setTimeout(aiFam,0)}
   return `<h2>Updates about Dorothy</h2><p class="sub">For Dorothy’s family · Dorothy chose to share these</p>
   <div class="aibox"><b style="display:block"><span class="aip">AI</span>This week</b>
-  ${ai.famBusy?'<p class="ans">Writing this week’s update…</p>':ai.fam?`<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><p class="ans" style="flex:1;margin:0">${esc(ai.fam)}</p>${sayBtn('fam',ai.fam,'en')}</div><p class="why">Drafted by AI from Dorothy’s week and checked by staff before it’s sent. No health details are ever shared.</p>`:AI?'':'<p class="why">AI updates appear here.</p>'}
+  ${ai.famBusy?'<p class="ans">Writing this week’s update…</p>':ai.fam?`<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><p class="ans" style="flex:1;margin:0">${esc(ai.fam)}</p>${sayBtn('fam',ai.fam,'en')}</div><p class="why">Drafted by AI from Dorothy’s week and checked by staff before it’s sent. No health details are ever shared.</p>`:AI?'':'<p class="why">AI-written weekly updates appear in the claude.ai version of this app.</p>'}
   ${AI&&!ai.famBusy?`<button class="btn ghost wide" id="aiFam" style="margin-top:12px">${ai.fam?'Write it again':'Write this week’s update'}</button>`:''}
   ${ai.err&&tab==='fam'?`<p class="why">${esc(ai.err)}</p>`:''}</div>
   <h3 class="h3">At a glance</h3>
@@ -506,15 +507,15 @@ main.onclick=e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.pick){pick=t.dataset.pick;loginErr='';render();const i=document.getElementById('code');if(i)i.focus();return}
   if(t.id==='signIn'){signIn();return}
-  if(t.dataset.go){const a=S.acts.find(x=>x.id===t.dataset.go);const i=a.going.indexOf(ME);if(i<0){a.going.push(ME);toast('You’re on the list for '+a.name)}else a.going.splice(i,1);put('going',a.id,{ids:[...a.going]});save();render()}
+  if(t.dataset.go){const a=S.acts.find(x=>x.id===t.dataset.go);const i=a.going.indexOf(ME);if(i<0){a.going.push(ME);toast('You’re on the list for '+a.name)}else a.going.splice(i,1);dbAdd('signups',{id:uuid(),resident_id:ME,activity_id:a.id,going:a.going.includes(ME)});save();render()}
   else if(t.dataset.cat){draft.cat=t.dataset.cat;render()}
   else if(t.id==='send'){
     if(!draft.cat){toast('Pick what needs fixing first');return}
-    const nr={id:'q'+Date.now(),by:ME,cat:draft.cat,text:draft.text.trim()||'No details given.',urgent:draft.urgent,st:'new',at:Date.now()};
-    S.reqs.push(nr);put('reqs',nr.id,nr);
+    const nr={id:uuid(),by:ME,cat:draft.cat,text:(draft.text.trim()||'No details given.').slice(0,500),urgent:draft.urgent,st:'new',at:Date.now()};
+    S.reqs.push(nr);dbAdd('requests',{id:nr.id,resident_id:ME,category:nr.cat,details:nr.text,urgent:nr.urgent});
     draft={cat:'',text:'',urgent:false};ai.fill=false;save();render();toast(DB?'Request saved. Staff see it on their phones now.':'Request sent. Staff can see it now.')
   }
-  else if(t.dataset.adv){const r=S.reqs.find(x=>x.id===t.dataset.adv);r.st=r.st==='new'?'asg':'done';put('reqs',r.id,{...r});save();render();toast(r.st==='done'?'Marked done. The resident sees it.':'Assigned to maintenance')}
+  else if(t.dataset.adv){const r=S.reqs.find(x=>x.id===t.dataset.adv);r.st=r.st==='new'?'asg':'done';dbStatus(r.id,r.st);save();render();toast(r.st==='done'?'Marked done. The resident sees it.':'Assigned to maintenance')}
   else if(t.id==='askGo')askToday();
   else if(t.id==='aiFill')aiFill();
   else if(t.id==='aiSum')aiSum();
@@ -531,7 +532,7 @@ main.onclick=e=>{
   else if(t.dataset.who){openAct=openAct===t.dataset.who?'':t.dataset.who;render()}
   else if(t.id==='aiPlan')aiPlan();
   else if(t.id==='aiFam'){ai.fam='';aiFam()}
-  else if(t.id==='wishSend'){if(!wishDraft.trim()){toast('Write your wish first');return}const nw={id:'w'+Date.now(),by:ME,text:wishDraft.trim(),at:Date.now()};S.wishes.push(nw);put('wishes',nw.id,nw);wishDraft='';save();render();toast('Thank you! Staff will see your wish.')}
+  else if(t.id==='wishSend'){if(!wishDraft.trim()){toast('Write your wish first');return}const nw={id:uuid(),by:ME,text:wishDraft.trim().slice(0,300),at:Date.now()};S.wishes.push(nw);dbAdd('wishes',{id:nw.id,resident_id:ME,wish:nw.text});wishDraft='';save();render();toast('Thank you! Staff will see your wish.')}
   else if(t.id==='readDay'){
     if(ttsOn){TTS.stop();return}
     const n=nowMin(),left=S.acts.filter(a=>a.t+60>=n);
@@ -544,7 +545,7 @@ main.onclick=e=>{
     dictTo=t.id==='wishMic'?'wish':'repair';
     DICT.start().catch(e=>toast(e&&e.code==='not_granted'?'Microphone is off. You can type instead.':'Could not start listening'));
   }
-  else if(t.dataset.place){const me=resBy(ME);me.loc=t.dataset.place;me.at=Date.now();put('checkins',ME,{loc:me.loc,at:me.at});save();render();toast('Checked in: '+me.loc)}
+  else if(t.dataset.place){const me=resBy(ME);me.loc=t.dataset.place;me.at=Date.now();dbAdd('checkins',{id:uuid(),resident_id:ME,place:me.loc});save();render();toast('Checked in: '+me.loc)}
 };
 const sheet=document.getElementById('sheet'),panel=document.getElementById('panel');
 let fb={score:0};
@@ -553,8 +554,8 @@ function fbRender(){
   <span class="lbl" style="margin-top:0">How easy was it to use?</span>
   <div class="stars">${[1,2,3,4,5].map(n=>`<button data-score="${n}" aria-pressed="${fb.score===n}" aria-label="${n} out of 5">${n}</button>`).join('')}</div>
   <p class="sub" style="margin:6px 0 0;font-size:14px">1 is hard, 5 is easy</p>
-  <label class="lbl" for="fbTask">What were you trying to do?</label><input type="text" id="fbTask" placeholder="For example: send a repair request">
-  <label class="lbl" for="fbText">What should change?</label><textarea id="fbText"></textarea>
+  <label class="lbl" for="fbTask">What were you trying to do?</label><input type="text" id="fbTask" maxlength="200" placeholder="For example: send a repair request">
+  <label class="lbl" for="fbText">What should change?</label><textarea id="fbText" maxlength="1000"></textarea>
   <div style="display:flex;gap:10px;margin-top:14px"><button class="btn ghost" id="fbClose" style="flex:1">Close</button><button class="btn" id="fbSave" style="flex:2">Send feedback</button></div>
   ${S.fb.length?`<h3 style="font-size:19px;margin:22px 0 4px">${DB?'All feedback, from the shared database':'Saved on this device'} (${S.fb.length})</h3>${S.fb.map(f=>`<div class="fbl"><b>${f.score}/5</b> · ${esc(f.role)} · ${esc(f.task||'no task given')}<br>${esc(f.text||'no comment')}</div>`).join('')}<button class="btn ghost wide" id="fbCopy" style="margin-top:8px">Copy all feedback</button>`:''}`;
 }
@@ -565,8 +566,8 @@ sheet.onclick=e=>{
   if(b.dataset.score){fb.score=+b.dataset.score;panel.querySelectorAll('[data-score]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.score===fb.score))}
   if(b.id==='fbSave'){
     if(!fb.score){toast('Pick a number from 1 to 5');return}
-    const nf={id:'f'+Date.now(),score:fb.score,role:role==='res'?'Resident view':role==='fam'?'Family view':'Staff view',task:document.getElementById('fbTask').value.trim(),text:document.getElementById('fbText').value.trim(),at:new Date().toLocaleString(),ts:Date.now()};
-    S.fb.push(nf);put('feedback',nf.id,nf);
+    const nf={id:uuid(),score:fb.score,role:role==='res'?'Resident view':role==='fam'?'Family view':'Staff view',task:document.getElementById('fbTask').value.trim().slice(0,200),text:document.getElementById('fbText').value.trim().slice(0,1000),at:new Date().toLocaleString(),ts:Date.now()};
+    S.fb.push(nf);dbAdd('feedback',{id:nf.id,score:nf.score,view_name:nf.role,task:nf.task,comment:nf.text});
     save();sheet.classList.remove('open');toast('Thank you! Feedback saved.')
   }
   if(b.id==='fbCopy'){
@@ -575,46 +576,75 @@ sheet.onclick=e=>{
   }
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape')sheet.classList.remove('open')});
-document.getElementById('reset').onclick=()=>{if(DB){Object.keys(remote).forEach(k=>remote[k]=[]);wipeDb()}S=DB?JSON.parse(JSON.stringify(BASE)):seed();save();role='res';tab='today';draft={cat:'',text:'',urgent:false};q='';Object.assign(ai,{ask:'',ans:'',sum:'',fill:false,err:'',ins:null,tryTxt:'',plan:null,fam:'',famTried:false});wishDraft='';signed=false;pick='res';render();toast('Demo reset')};
+// Resets only this device, and only when there is no shared database. The shared demo is reset with app/supabase/reset.sql.
+document.getElementById('reset').onclick=()=>{if(DB)return;S=seed();save();role='res';tab='today';draft={cat:'',text:'',urgent:false};q='';Object.assign(ai,{ask:'',ans:'',sum:'',fill:false,err:'',ins:null,tryTxt:'',plan:null,fam:'',famTried:false});wishDraft='';signed=false;pick='res';render();toast('Demo reset')};
 main.addEventListener('keydown',e=>{if(e.target.id==='askq'&&e.key==='Enter'){e.preventDefault();askToday()}if(e.target.id==='code'&&e.key==='Enter'){e.preventDefault();signIn()}});
-// ---- Shared database (claude.ai artifact db). New items and changes sync between everyone signed in. ----
-let DB=null,dbLive=false,dbPending=false;
+// ---- Shared database (Supabase). Everyone who opens the app sees the same requests, check-ins,
+// sign-ups, wishes and feedback. The address and PUBLIC key come from config.js. The database's
+// row level security lets this key read and add rows and change a request's status, nothing more.
+// Without config.js values the app runs on its own and saves only on this device. ----
+const CFG=window.CC_CONFIG||{};
+const SB_URL=String(CFG.supabaseUrl||'').trim().replace(/\/+$/,''),SB_KEY=String(CFG.publishableKey||'').trim();
+const keyRole=k=>{try{return JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role}catch(e){return ''}};
+const SECRET_KEY=/^sb_secret_/.test(SB_KEY)||keyRole(SB_KEY)==='service_role';
+let DB=false,dbLive=false,dbPending=false,dbBusy=false,dbAgain=false,dbWarned=false,dbLast='';
 const BASE=seed();
-const remote={reqs:[],checkins:[],going:[],wishes:[],feedback:[]};
-const put=(col,id,obj)=>{if(!DB)return;DB.collection(col).doc(id).set(obj).catch(()=>toast('Couldn’t save to the database'))};
+const remote={requests:[],checkins:[],signups:[],wishes:[],feedback:[]};
+const uuid=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)};
+function sb(path,opt={}){
+  return fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=minimal'}})
+    .then(r=>{if(!r.ok)throw new Error('Database answered '+r.status);return opt.method?null:r.json()});
+}
+const dbFail=()=>{dbWarned=true;toast('Couldn’t save to the database. Check the internet and try again.');dbLoad()};
+function dbAdd(table,row){if(DB)sb(table,{method:'POST',body:JSON.stringify(row)}).then(dbLoad,dbFail)}
+function dbStatus(id,st){if(DB)sb('requests?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({status:st})}).then(dbLoad,dbFail)}
+const T=x=>Date.parse(x)||Date.now();
 function applyRemote(){
-  const rq=new Map(BASE.reqs.map(r=>[r.id,{...r}]));
-  remote.reqs.forEach(r=>rq.set(r.id,r));
-  S.reqs=[...rq.values()];
-  S.res=BASE.res.map(r=>{const c=remote.checkins.find(x=>x.id===r.id);return c?{...r,loc:c.loc,at:c.at}:{...r}});
-  S.acts=BASE.acts.map(a=>{const g=remote.going.find(x=>x.id===a.id);return {...a,going:g?[...(g.ids||[])]:[...a.going]}});
-  S.wishes=[...BASE.wishes,...remote.wishes.slice().sort((a,b)=>a.at-b.at)];
-  S.fb=remote.feedback.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
+  S.reqs=remote.requests.map(r=>({id:r.id,by:r.resident_id,cat:r.category,text:r.details,urgent:!!r.urgent,st:r.status,at:T(r.created_at)})).filter(r=>resBy(r.by));
+  const lastIn={};remote.checkins.forEach(c=>{lastIn[c.resident_id]=c});
+  S.res=BASE.res.map(r=>{const c=lastIn[r.id];return c?{...r,loc:c.place,at:T(c.created_at)}:{...r}});
+  const lastGo={};remote.signups.forEach(s=>{lastGo[s.activity_id+'|'+s.resident_id]=s.going});
+  S.acts=BASE.acts.map(a=>{const g=new Set(a.going);Object.entries(lastGo).forEach(([k,v])=>{const [act,who]=k.split('|');if(act===a.id){if(v)g.add(who);else g.delete(who)}});return {...a,going:[...g]}});
+  S.wishes=[...BASE.wishes,...remote.wishes.map(w=>({id:w.id,by:w.resident_id,text:w.wish,at:T(w.created_at)}))].filter(w=>resBy(w.by));
+  S.fb=remote.feedback.map(f=>({id:f.id,score:f.score,role:f.view_name,task:f.task,text:f.comment,ts:T(f.created_at),at:new Date(T(f.created_at)).toLocaleString()}));
 }
 function dbRender(){
   const ae=document.activeElement;
   if(ae&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT')&&main.contains(ae)){dbPending=true;return}
   if(sheet.classList.contains('open')){dbPending=true;return}
-  render();
+  dbPending=false;render();
 }
 main.addEventListener('focusout',()=>{if(dbPending){dbPending=false;setTimeout(()=>{const ae=document.activeElement;if(!(ae&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT')))render()},50)}});
-function startDb(d){
-  DB=d;S=JSON.parse(JSON.stringify(BASE));
-  const timer=setTimeout(()=>{if(!dbLive)toast('Database is slow to answer, showing demo data')},10000);
-  Object.keys(remote).forEach(col=>{
-    DB.collection(col).onSnapshot(snap=>{
-      clearTimeout(timer);dbLive=true;
-      remote[col]=snap.docs.map(x=>({...x.data(),id:x.id}));
-      applyRemote();dbRender();
-    },()=>{clearTimeout(timer)});
-  });
-  render();
-}
-async function wipeDb(){
+async function dbLoad(){
   if(!DB)return;
-  for(const col of Object.keys(remote)){
-    try{const snap=await DB.collection(col).get();for(const d of snap.docs){try{await DB.collection(col).doc(d.id).delete()}catch(e){}}}catch(e){}
+  if(dbBusy){dbAgain=true;return}
+  dbBusy=true;
+  try{
+    const names=Object.keys(remote);
+    const got=await Promise.all(names.map(n=>sb(n+'?select=*&order=created_at.asc&limit=2000')));
+    const snap=JSON.stringify(got);
+    names.forEach((n,i)=>remote[n]=got[i]);
+    const wasLive=dbLive;dbLive=true;dbWarned=false;
+    if(snap!==dbLast||!wasLive||dbPending){dbLast=snap;applyRemote();dbRender()}
+  }catch(e){
+    if(!dbWarned){dbWarned=true;toast('Can’t reach the database right now. Showing the last data.')}
+    if(dbLive){dbLive=false;dbRender()}
   }
+  dbBusy=false;
+  if(dbAgain){dbAgain=false;dbLoad()}
+}
+function startDb(){
+  if(SECRET_KEY){
+    const n=document.querySelector('.note');
+    n.innerHTML='<b style="color:var(--coral)">Stop: app/config.js holds a SECRET key. Delete it there, and use the publishable key instead. The app will not connect until then.</b>';
+    return;
+  }
+  if(!/^https:\/\/[^\s/]+$/.test(SB_URL)||!SB_KEY)return;
+  DB=true;S=JSON.parse(JSON.stringify(BASE));S.reqs=[];
+  document.getElementById('reset').parentElement.hidden=true;
+  dbLoad();
+  setInterval(()=>{if(!document.hidden)dbLoad()},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)dbLoad()});
 }
 async function askToday(auto){
   if(!AI||ai.busy)return;
@@ -654,9 +684,9 @@ async function aiSum(){
   ai.sumBusy=false;render();
 }
 render();
+startDb();
 if(window.claude&&typeof window.claude.use==='function'){
-  claude.use('db').then(d=>{if(d)startDb(d)}).catch(()=>{});
-  claude.use('sample').then(s=>{if(!s)return;AI=s;render();Promise.resolve(s.limits&&s.limits()).then(l=>{if(l&&l.images){imgOK=true;render()}}).catch(()=>{})}).catch(()=>{});
+  claude.use('sample').then(s=>{if(!s)return;AI=s;const n=document.getElementById('aiNote');if(n)n.hidden=true;render();Promise.resolve(s.limits&&s.limits()).then(l=>{if(l&&l.images){imgOK=true;render()}}).catch(()=>{})}).catch(()=>{});
   claude.use('tts').then(t=>{if(!t)return;TTS=t;t.onState(({state})=>{ttsOn=state==='speaking';render()});render()}).catch(()=>{});
   claude.use('dictation').then(d=>{if(!d)return;DICT=d;
     d.onPartial(({text})=>{if(!talk.on)return;talk.part=text;const el=document.getElementById('talkLive');if(el)el.textContent=(talk.text+' '+text).trim()});
