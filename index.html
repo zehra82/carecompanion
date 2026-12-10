@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareCompanion AI prototype</title>
+<meta name="claude:search" content="A clickable phone app prototype for an assisted living community, with made-up residents. Switch between a resident view and a staff view to see today's activities, send and track maintenance requests, and check in to a location so staff know where residents are. Built-in AI turns a resident’s spoken or typed words into a repair request, answers questions about the day, reads the schedule aloud and writes a staff shift summary. Large, high-contrast type and a built-in feedback button.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* VOICE: calm, warm, plain-spoken; built for older eyes and busy staff.
+   IDEA: the front-desk clipboard and activity board, turned into one phone app.
+   PICTURE: the working phone itself, centered, nothing beside it on a phone.
+   COLOUR and TYPE: deep blue for trust, coral for what needs attention; Atkinson Hyperlegible, made for low-vision readers.
+   LAYOUT: phone frame on wide screens, full screen on a phone; tabs at the bottom, big tap targets. */
+:root{color-scheme:light dark;--bg:light-dark(#FBF1F7,#1D1424);--card:light-dark(#FFFFFF,#2A1E33);--ink:light-dark(#3A2340,#F7EEF8);--soft:light-dark(#6E5872,#CDB8D2);--line:light-dark(#F0DCE8,#45334F);--blue:light-dark(#7448D8,#B9A0FF);--blueInk:light-dark(#FFFFFF,#1D1424);--coral:light-dark(#CC3A6E,#FF8FB8);--coralBg:light-dark(#FDE6EF,#43202F);--green:light-dark(#2E7D57,#7ED9A9);--greenBg:light-dark(#E2F5EA,#1C3A2A);--tint:light-dark(#F2EBFF,#352848)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 'Atkinson Hyperlegible',Verdana,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;gap:14px}
+.note{font-size:14px;color:var(--soft);text-align:center;max-width:390px;margin:0}
+.phone{width:390px;max-width:100%;height:820px;max-height:calc(100vh - 90px);min-height:600px;background:var(--card);border-radius:44px;border:10px solid light-dark(#3A2340,#45334F);box-shadow:0 30px 60px -20px rgba(116,72,216,.35);display:flex;flex-direction:column;overflow:hidden;position:relative}
+@media(max-width:600px){.stage{padding:0;justify-content:flex-start;height:100vh;height:100dvh;min-height:0;gap:0}.phone{width:100%;flex:1;height:auto;min-height:0;max-height:none;border:0;border-radius:0;box-shadow:none}.note{padding:6px 16px;font-size:13px}.note:last-child{display:none}}
+.top{padding:22px 20px 14px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--blue);display:grid;place-items:center;flex:none}
+.brand h1{font-size:22px;margin:0;line-height:1.1}
+.who{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--tint);border-radius:14px;padding:4px}
+.who button{border:0;background:transparent;border-radius:11px;min-height:44px;font-weight:700;color:var(--soft)}
+.who button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.main{flex:1;overflow-y:auto;padding:18px 20px 90px}
+.main h2{font-size:28px;line-height:1.1;margin:0 0 4px}
+.sub{color:var(--soft);margin:0 0 18px;font-size:16px}
+.tabs{display:flex;border-top:1px solid var(--line);background:var(--card)}
+.tabs button{flex:1;border:0;background:transparent;min-height:66px;font-size:14px;font-weight:700;color:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabs button[aria-current=page]{color:var(--blue)}
+.tabs svg{width:24px;height:24px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--coral);color:#fff;font-size:12px;line-height:20px;margin-left:4px}
+</style>
+<div class="stage">
+<p class="note">Prototype with made-up residents and data. Nothing here is real. AI features use Claude.</p>
+<div class="phone" id="phone">
+<header class="top">
+<div class="brand"><span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><h1>CareCompanion</h1></div>
+<div class="who" role="group" aria-label="View as">
+<button id="asRes" aria-pressed="true">Resident</button>
+<button id="asStaff" aria-pressed="false">Staff</button>
+<button id="asFam" aria-pressed="false">Family</button>
+</div>
+</header>
+<main class="main" id="main"></main>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<style>
+.fab{position:absolute;right:16px;bottom:80px;border:0;border-radius:24px;min-height:44px;padding:0 18px;background:var(--coral);color:#fff;font-weight:700;font-size:15px;box-shadow:0 6px 16px -4px rgba(204,58,110,.45)}
+</style>
+<button class="fab" id="fbBtn">Feedback</button>
+<style>
+.sheet{position:absolute;inset:0;background:rgba(14,19,32,.45);display:none;align-items:flex-end}
+.sheet.open{display:flex}
+.panel{background:var(--card);width:100%;border-radius:26px 26px 0 0;padding:22px 20px 24px;max-height:92%;overflow-y:auto;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+.panel h3{font-size:24px;margin:0 0 6px}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="panel" id="panel"></div></div>
+</div>
+<p class="note"><button id="reset" style="border:0;background:none;color:var(--blue);text-decoration:underline;font-size:14px;min-height:44px">Reset the demo</button></p>
+</div>
+
+<style>
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:16px;margin:0 0 12px}
+.act{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:start}
+.time{font-size:22px;font-weight:700;line-height:1.1;white-space:nowrap}
+.time small{display:block;font-size:14px;color:var(--soft);font-weight:400}
+.act h4{margin:0 0 2px;font-size:20px}
+.act p{margin:0 0 10px;color:var(--soft);font-size:16px}
+.btn{border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:700;background:var(--blue);color:var(--blueInk)}
+.btn.ghost{background:var(--tint);color:var(--blue)}
+.btn.ok{background:var(--greenBg);color:var(--green)}
+.btn.wide{width:100%}
+.past{opacity:.55}
+.pill{display:inline-block;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.p-new{background:var(--coralBg);color:var(--coral)}
+.p-asg{background:var(--tint);color:var(--blue)}
+.p-done{background:var(--greenBg);color:var(--green)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lbl{display:block;font-weight:700;margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;min-height:44px;padding:0 16px;font-size:16px}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--blueInk);font-weight:700}
+textarea,input[type=text],input[type=search]{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:17px;background:var(--card)}
+textarea{min-height:90px;resize:vertical}
+.check{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:17px}
+.check input{width:24px;height:24px}
+.places{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.place{border:1.5px solid var(--line);background:var(--card);border-radius:18px;min-height:84px;padding:10px;font-weight:700;font-size:17px}
+.place[aria-pressed=true]{border-color:var(--blue);background:var(--tint);color:var(--blue)}
+.res{display:flex;align-items:center;gap:12px}
+.av{width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--blue);display:grid;place-items:center;font-weight:700;flex:none}
+.res h4{margin:0;font-size:19px}
+.res p{margin:0;color:var(--soft);font-size:15px}
+.flag{border-color:var(--coral)}
+.flag .av{background:var(--coralBg);color:var(--coral)}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 16px}
+.sum div{background:var(--tint);border-radius:14px;padding:10px;text-align:center}
+.sum b{display:block;font-size:26px;line-height:1.1}
+.sum span{font-size:13px;color:var(--soft)}
+.empty{color:var(--soft);text-align:center;padding:24px 8px}
+.toast{position:absolute;left:16px;right:16px;bottom:84px;background:var(--ink);color:var(--card);border-radius:14px;padding:14px 16px;font-weight:700;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.stars{display:flex;gap:6px}
+.stars button{flex:1;min-height:48px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;font-weight:700}
+.stars button[aria-pressed=true]{background:var(--blue);color:var(--blueInk);border-color:var(--blue)}
+.fbl{font-size:15px;color:var(--soft);border-top:1px solid var(--line);padding:10px 0}
+.aip{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:700;letter-spacing:.04em;background:var(--blue);color:var(--blueInk);vertical-align:2px;margin-right:6px}
+.aibox{background:var(--tint);border:1.5px solid var(--line);border-radius:18px;padding:16px;margin:0 0 16px}
+.aibox .ans{margin:12px 0 0;font-size:18px;white-space:pre-wrap}
+.aibox .why{margin:8px 0 0;font-size:14px;color:var(--soft)}
+.askrow{display:flex;gap:8px;margin-top:10px}
+.askrow input{flex:1}
+.icon{border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-width:48px;min-height:48px;display:grid;place-items:center;color:var(--blue);flex:none}
+.icon svg{width:22px;height:22px}
+.icon.on{background:var(--coral);border-color:var(--coral);color:#fff}
+.away{background:var(--tint);color:var(--blue)}
+.busy{opacity:.6;pointer-events:none}
+.spark{display:flex;gap:3px;align-items:flex-end;height:30px;flex:none}
+.spark i{display:block;width:9px;min-height:2px;background:var(--blue);border-radius:2px}
+.spark i.z{background:var(--line)}
+.flag .spark i{background:var(--coral)}
+.bar{display:grid;grid-template-columns:132px 1fr 34px;gap:10px;align-items:center;margin:0 0 10px;font-size:15px}
+.bar div{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--blue);border-radius:7px}
+.bar b{text-align:right;font-size:15px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:13px;color:var(--soft);font-weight:700;padding:0 6px 8px 0;border-bottom:1.5px solid var(--line)}
+.tbl td{padding:9px 6px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.n{text-align:right;white-space:nowrap}
+.icard{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0 0}
+.icard h4{margin:0 0 4px;font-size:17px}
+.icard p{margin:0 0 4px;font-size:15px;color:var(--soft)}
+.icard p b{color:var(--ink)}
+.h3{font-size:20px;margin:24px 0 10px}
+</style>
+<script>
+{
+const pad=n=>String(n).padStart(2,'0');
+const fmt=m=>{const h=Math.floor(m/60),mm=m%60,ap=h>=12?'PM':'AM';return ((h+11)%12+1)+':'+pad(mm)+' '+ap};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' hr '+(m%60)+' min ago'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ME='r1';
+function seed(){
+  const H=3600000,t=Date.now();
+  return {
+    v:5,
+    acts:[
+      {id:'a1',t:540,name:'Morning stretch',where:'Activity room',going:['r2','r5']},
+      {id:'a2',t:630,name:'Coffee and news',where:'Café corner',going:['r3']},
+      {id:'a3',t:780,name:'Watercolor class',where:'Art studio',going:['r4','r10','r2']},
+      {id:'a4',t:900,name:'Bingo',where:'Dining room',going:['r5','r3','r14','r7']},
+      {id:'a5',t:1110,name:'Movie night',where:'Theater',going:[]}
+    ],
+    reqs:[
+      {id:'q1',by:'r3',cat:'Plumbing',text:'Bathroom sink drips all night.',urgent:false,st:'asg',at:t-5*H},
+      {id:'q2',by:'r6',cat:'Lights',text:'Hallway light outside my door is out.',urgent:false,st:'new',at:t-1.5*H},
+      {id:'q3',by:'r1',cat:'Heating / AC',text:'Room feels cold in the morning.',urgent:false,st:'done',at:t-26*H}
+    ],
+    res:[
+      {id:'r1',name:'Dorothy Hale',room:'214',loc:'My room',at:t-.6*H},
+      {id:'r2',name:'Walter Kim',room:'108',loc:'Activity room',at:t-1.2*H},
+      {id:'r3',name:'Rosa Delgado',room:'221',loc:'Dining room',at:t-.4*H},
+      {id:'r4',name:'Harold Price',room:'117',loc:'Doctor appointment',at:t-4.2*H},
+      {id:'r5',name:'Evelyn Brooks',room:'205',loc:'Café corner',at:t-.9*H},
+      {id:'r6',name:'Frank Moreno',room:'230',loc:'My room',at:t-2.1*H},
+      {id:'r7',name:'Grace Liu',room:'112',loc:'Outing with family',at:t-3.6*H},
+      {id:'r8',name:'Margaret O’Neill',room:'120',loc:'Library',at:t-.3*H},
+      {id:'r9',name:'Samuel Okafor',room:'226',loc:'Activity room',at:t-1.1*H},
+      {id:'r10',name:'Lillian Park',room:'203',loc:'Dining room',at:t-.5*H},
+      {id:'r11',name:'George Abbott',room:'110',loc:'Garden',at:t-1.7*H},
+      {id:'r12',name:'Ruth Feldman',room:'218',loc:'Garden',at:t-3.4*H},
+      {id:'r13',name:'Ernest Vega',room:'125',loc:'My room',at:t-3.9*H},
+      {id:'r14',name:'Betty Russo',room:'209',loc:'Café corner',at:t-.7*H}
+    ],
+    fb:[],
+    // 4 weeks of made-up history: activities per week (oldest to newest), favorite, days since last activity,
+    // dining-room meals in the last 7 days (of 14 lunches and dinners), share of check-ins in own room this week and the 3 weeks before
+    hist:{
+      r1:{w:[3,3,2,3],fav:'Watercolor class',last:1,meals:12,room:35,prev:30},
+      r2:{w:[4,4,5,4],fav:'Morning stretch',last:0,meals:13,room:25,prev:28},
+      r3:{w:[2,3,3,3],fav:'Bingo',last:2,meals:14,room:30,prev:30},
+      r4:{w:[3,2,3,2],fav:'Coffee and news',last:3,meals:10,room:40,prev:38},
+      r5:{w:[5,5,4,5],fav:'Bingo',last:0,meals:13,room:20,prev:22},
+      r6:{w:[3,2,0,0],fav:'Bingo',last:16,meals:6,room:78,prev:45},
+      r7:{w:[2,2,2,1],fav:'Movie night',last:5,meals:9,room:30,prev:32},
+      r8:{w:[4,5,5,6],fav:'Coffee and news',last:0,meals:14,room:22,prev:30},
+      r9:{w:[1,2,3,4],fav:'Morning stretch',last:0,meals:12,room:35,prev:50},
+      r10:{w:[3,3,3,3],fav:'Watercolor class',last:1,meals:14,room:28,prev:27},
+      r11:{w:[2,2,1,2],fav:'Morning stretch',last:2,meals:11,room:33,prev:35},
+      r12:{w:[2,1,1,0],fav:'Watercolor class',last:11,meals:8,room:60,prev:40},
+      r13:{w:[0,0,0,0],fav:'',last:30,meals:12,room:70,prev:72},
+      r14:{w:[3,4,3,3],fav:'Bingo',last:1,meals:13,room:26,prev:25}
+    },
+    actTotals:{'Morning stretch':38,'Coffee and news':31,'Watercolor class':24,'Bingo':52,'Movie night':11},
+    wishes:[{by:'r3',text:'More music, maybe a sing-along'},{by:'r5',text:'Could we have bingo twice a week?'},{by:'r9',text:'A walking group in the morning'},{by:'r11',text:'A gardening club, I miss my garden'},{by:'r8',text:'A trip to the library or a bookstore'},{by:'r14',text:'Sing-along with old songs from the 50s'},{by:'r10',text:'Painting outside when it is warm'},{by:'r2',text:'A morning walk before breakfast'},{by:'r7',text:'Movie night earlier, I fall asleep'},{by:'r12',text:'Something quiet, like a book club'}],
+    repairHist:['Room 221: 3 plumbing requests in 30 days, all the bathroom sink','Room 230: 2 lights requests in 30 days','Building: 5 heating requests, all before 9 AM']
+  };
+}
+let S;
+try{S=JSON.parse(localStorage.getItem('cc-demo'))}catch(e){}
+if(!S||S.v!==5)S=seed();
+const save=()=>{try{localStorage.setItem('cc-demo',JSON.stringify(S))}catch(e){}};
+let role='res',tab='today',draft={cat:'',text:'',urgent:false},q='';
+const resBy=id=>S.res.find(r=>r.id===id);
+const main=document.getElementById('main'),tabs=document.getElementById('tabs');
+const IC={
+  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  reqs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
+  plan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  fam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7 0"/></svg>',
+  ins:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  where:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+};
+const STALE=3*3600000;
+const AWAY=['Outing with family','Doctor appointment'];
+const isAway=r=>AWAY.includes(r.loc);
+const isStale=r=>!isAway(r)&&Date.now()-r.at>STALE;
+const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+let AI=null,DICT=null,TTS=null;
+const ai={ask:'',ans:'',busy:false,sum:'',sumBusy:false,fill:false,fillBusy:false,err:''};
+let dictOn=false,ttsOn=false,imgOK=false;
+const LANGS=[['en','English','English'],['es','Español','Spanish'],['ur','اردو · Urdu','Urdu'],['hi','हिन्दी · Hindi','Hindi'],['zh','中文 · Chinese','Simplified Chinese'],['tl','Tagalog','Tagalog']];
+let lang='en',wishDraft='',openAct='',dictTo='repair';
+const LN=()=>LANGS.find(l=>l[0]===lang)[2];
+const inLang=()=>lang==='en'?'':` Write your whole answer in ${LN()}.`;
+const talk={on:false,text:'',part:''};
+const sayTxt={},sayCode={};
+const sayBtn=(k,txt,code)=>{if(!TTS||!txt)return'';sayTxt[k]=txt;sayCode[k]=code||'en';return `<button class="icon" data-say="${k}" aria-label="Read aloud" title="Read aloud">${SPK}</button>`};
+const speak=(txt,code)=>{if(!TTS)return;TTS.speak(txt,code&&code!=='en'?{language:code}:{}).catch(()=>{})};
+const sayRow=(k,txt,code)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><p class="ans" style="flex:1;margin:0">${esc(txt)}</p>${sayBtn(k,txt,code)}</div>`;
+const cal=()=>S.acts.map(a=>`${fmt(a.t)} ${a.name} in the ${a.where} (${a.going.length} going${a.going.includes(ME)?', including Dorothy':''})`).join('\n');
+const aiFail=e=>e&&e.code==='not_granted'?'AI is turned off for this viewer.':e&&e.code==='rate_limited'?'AI is busy. Try again in a minute.':'AI could not answer just now.';
+function renderTabs(){
+  const open=S.reqs.filter(r=>r.st==='new').length;
+  const stale=S.res.filter(isStale).length;
+  const items=role==='res'
+    ?[['today','Today'],['reqs','Requests'],['where','Check in']]
+    :role==='fam'?[['fam','Updates']]
+    :[['today','Today'],['reqs','Requests',open],['where','Residents',stale],['ins','Insights'],['plan','Plan']];
+  tabs.innerHTML=items.map(([k,l,n])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${IC[k]}<span>${l}${n?`<span class="badge">${n}</span>`:''}</span></button>`).join('');
+}
+function today(){
+  const n=nowMin(),d=new Date();
+  const date=d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  const hi=role==='res'?'Good '+(d.getHours()<12?'morning':d.getHours()<17?'afternoon':'evening')+', Dorothy':'Today’s activities';
+  const talkBtn=AI&&DICT?`<button class="btn wide ${talk.on?'':''}" id="talk" style="min-height:64px;font-size:20px;margin-bottom:12px;${talk.on?'background:var(--coral);color:#fff':''}">${MIC.replace('<svg','<svg width="24" height="24" style="vertical-align:-5px;margin-right:8px"')}${talk.on?'Listening… tap when you’re done':'Talk to CareCompanion'}</button>${talk.on?`<p class="why" id="talkLive" style="font-size:16px;margin:0 0 10px">${esc((talk.text+' '+talk.part).trim())||'Say something like: what’s for activities after lunch?'}</p>`:''}`:'';
+  const langSel=AI?`<label class="row" style="margin:0 0 12px;font-size:15px;color:var(--soft);justify-content:flex-start;gap:10px">Answers in <select id="lang" style="border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px">${LANGS.map(l=>`<option value="${l[0]}" ${l[0]===lang?'selected':''}>${l[1]}</option>`).join('')}</select></label>`:'';
+  const box=role==='res'&&(AI||TTS)?`<div class="aibox"><b style="display:block;margin-bottom:10px"><span class="aip">AI</span>Ask about today</b>${langSel}${talkBtn}
+    <div class="askrow" style="margin-top:0">${AI?`<input type="text" id="askq" placeholder="Or type: what’s on this afternoon?" value="${esc(ai.ask)}" aria-label="Ask about today"><button class="btn ${ai.busy?'busy':''}" id="askGo">${ai.busy?'…':'Ask'}</button>`:''}${TTS?`<button class="icon ${ttsOn?'on':''}" id="readDay" aria-label="${ttsOn?'Stop reading':'Read today aloud'}" title="Read today aloud">${SPK}</button>`:''}</div>
+    ${ai.ans?sayRow('ans',ai.ans,lang):''}
+    ${AI?`<button class="btn ghost wide ${ai.tryBusy?'busy':''}" id="aiTry" style="margin-top:12px">${ai.tryBusy?'Thinking…':'Suggest something for me'}</button>${ai.tryTxt?sayRow('try',ai.tryTxt,lang):''}`:''}${ai.err&&tab==='today'?`<p class="why">${esc(ai.err)}</p>`:''}</div>`:'';
+  return `<h2>${hi}</h2><p class="sub">${date}</p>`+box+S.acts.map(a=>{
+    const past=a.t+60<n,go=a.going.includes(ME);
+    const action=role==='res'
+      ?(past?'<span class="pill p-done">Finished</span>':`<button class="btn ${go?'ok':'ghost'}" data-go="${a.id}" aria-pressed="${go}">${go?'✓ I’m going':'I’m going'}</button>`)
+      :`<button class="pill p-asg" data-who="${a.id}" aria-expanded="${openAct===a.id}" style="border:0;min-height:36px;padding:4px 14px;font-size:15px">${a.going.length} going ${openAct===a.id?'▴':'▾'}</button>${openAct===a.id?`<p style="margin:10px 0 0;font-size:16px;color:var(--ink)">${a.going.length?a.going.map(id=>{const r=resBy(id);return r?esc(r.name)+' · '+r.room:''}).filter(Boolean).join('<br>'):'No one yet'}</p>`:''}`;
+    return `<div class="card act ${past?'past':''}"><div class="time">${fmt(a.t).replace(/ (AM|PM)/,'')}<small>${fmt(a.t).slice(-2)}</small></div><div><h4>${a.name}</h4><p>${a.where}</p>${action}</div></div>`}).join('')+(role==='res'?`<div class="card" style="margin-top:20px"><label class="lbl" for="wish" style="margin-top:0">What would you like to do next week?</label><div style="display:flex;gap:8px;align-items:flex-start"><textarea id="wish" placeholder="For example: a sing-along with songs from the 50s">${esc(wishDraft)}</textarea>${DICT?`<button class="icon ${dictOn&&dictTo==='wish'?'on':''}" id="wishMic" aria-label="${dictOn&&dictTo==='wish'?'Stop listening':'Say your wish instead of typing'}" title="Speak">${MIC}</button>`:''}</div><button class="btn wide" id="wishSend" style="margin-top:10px">Send my wish</button><p class="sub" style="margin:8px 0 0;font-size:14px">Staff use everyone’s wishes to plan next week.</p></div>`:'');
+}
+const CATS=['Plumbing','Lights','Heating / AC','TV / Phone','Door / Lock','Other'];
+const PILL={new:'<span class="pill p-new">New</span>',asg:'<span class="pill p-asg">Assigned</span>',done:'<span class="pill p-done">Done</span>'};
+function reqCard(r,staff){
+  const who=resBy(r.by);
+  const next=staff&&r.st!=='done'?`<button class="btn ${r.st==='new'?'':'ok'} wide" style="margin-top:12px" data-adv="${r.id}">${r.st==='new'?'Assign to maintenance':'Mark done'}</button>`:'';
+  return `<div class="card"><div class="row"><b>${esc(r.cat)}${r.urgent?' · <span style="color:var(--coral)">Urgent</span>':''}</b>${PILL[r.st]}</div><p style="margin:8px 0 4px">${esc(r.text)}</p><p class="sub" style="margin:0">${staff?esc(who.name)+', Room '+who.room+' · ':''}${ago(r.at)}</p>${next}</div>`;
+}
+function reqs(){
+  if(role==='res'){
+    const mine=S.reqs.filter(r=>r.by===ME).sort((a,b)=>b.at-a.at);
+    return `<h2>Ask for a repair</h2><p class="sub">Room 214 · we’ll let you know when it’s fixed</p>
+    <div class="card"><span class="lbl" style="margin-top:0">What needs fixing?</span><div class="chips">${CATS.map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${draft.cat===c}">${c}</button>`).join('')}</div>
+    <label class="lbl" for="rtext">Tell us in your own words</label>
+    <div style="display:flex;gap:8px;align-items:flex-start"><textarea id="rtext" placeholder="For example: the light by my bed keeps going on and off">${esc(draft.text)}</textarea>${DICT?`<button class="icon ${dictOn&&!talk.on&&dictTo==='repair'?'on':''}" id="mic" aria-label="${dictOn?'Stop listening':'Say it instead of typing'}" title="Speak">${MIC}</button>`:''}</div>
+    ${AI?`<button class="btn ghost wide ${ai.fillBusy?'busy':''}" id="aiFill" style="margin-top:10px"><span class="aip">AI</span>${ai.fillBusy?'Reading your words…':'Fill this in for me'}</button>`:''}
+    ${AI&&imgOK?`<label class="btn ghost wide ${ai.photoBusy?'busy':''}" for="photo" style="display:flex;align-items:center;justify-content:center;margin-top:10px;cursor:pointer"><span class="aip">AI</span>${ai.photoBusy?'Looking at your photo…':'Show us with a photo'}</label><input type="file" id="photo" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0">${ai.photoUrl?`<img src="${ai.photoUrl}" alt="Your photo of the problem" style="width:100%;max-height:180px;object-fit:cover;border-radius:14px;margin-top:10px">`:''}`:''}
+    ${ai.fill?`<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><p class="sub" style="margin:0;font-size:15px;flex:1">AI picked the type and wrote a clear note for maintenance. Check it, change anything, then send.</p>${sayBtn('fill','Here is what we will send. '+draft.cat+(draft.urgent?', urgent':'')+'. '+draft.text,'en')}</div>`:''}${ai.err&&tab==='reqs'?`<p class="sub" style="margin:8px 0 0;font-size:15px">${esc(ai.err)}</p>`:''}
+    <label class="check"><input type="checkbox" id="rurg" ${draft.urgent?'checked':''}> This is urgent</label>
+    <button class="btn wide" id="send">Send request</button></div>
+    <h2 style="font-size:22px;margin:22px 0 10px">My requests</h2>${mine.length?mine.map(r=>reqCard(r,false)).join(''):'<p class="empty">No requests yet.</p>'}`;
+  }
+  const order={new:0,asg:1,done:2};
+  const list=[...S.reqs].sort((a,b)=>order[a.st]-order[b.st]||(b.urgent-a.urgent)||b.at-a.at);
+  const c=k=>S.reqs.filter(r=>r.st===k).length;
+  const sumBox=AI?`<div class="aibox"><button class="btn wide ${ai.sumBusy?'busy':''}" id="aiSum"><span class="aip" style="background:var(--blueInk);color:var(--blue)">AI</span>${ai.sumBusy?'Writing the summary…':ai.sum?'Refresh shift summary':'Shift summary'}</button>${ai.sum?`${sayRow('sum',ai.sum,'en')}<p class="why">Written by AI from the requests, check-ins and activities on screen. Check before acting.</p>`:''}${ai.err&&tab==='reqs'?`<p class="why">${esc(ai.err)}</p>`:''}</div>`:'';
+  return `<h2>Requests</h2><p class="sub">Newest and urgent first</p>${sumBox}<div class="sum"><div><b>${c('new')}</b><span>New</span></div><div><b>${c('asg')}</b><span>Assigned</span></div><div><b>${c('done')}</b><span>Done</span></div></div>${list.map(r=>reqCard(r,true)).join('')}`;
+}
+const PLACES=['My room','Dining room','Activity room','Garden','Café corner','Library','Outing with family','Doctor appointment'];
+function where(){
+  if(role==='res'){
+    const me=resBy(ME);
+    return `<h2>Where are you?</h2><p class="sub">Tap where you are so staff don’t worry. Only staff can see this.</p>
+    <div class="places">${PLACES.map(p=>`<button class="place" data-place="${p}" aria-pressed="${me.loc===p}">${p}</button>`).join('')}</div>
+    <p class="sub" style="margin-top:16px">Last check-in: <b style="color:var(--ink)">${me.loc}</b>, ${ago(me.at)}</p>`;
+  }
+  const list=S.res.filter(r=>(r.name+' '+r.room+' '+r.loc).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>a.at-b.at);
+  const stale=S.res.filter(isStale).length,away=S.res.filter(isAway).length;
+  const rank=r=>isStale(r)?0:isAway(r)?1:2;
+  list.sort((a,b)=>rank(a)-rank(b)||a.at-b.at);
+  return `<h2>Residents</h2><p class="sub">${S.res.length} residents · ${stale?`<b style="color:var(--coral)">${stale} not checked in for 3+ hours</b>`:'everyone checked in recently'}${away?` · ${away} away`:''}</p>
+  <input type="search" id="q" placeholder="Search name, room or place" value="${esc(q)}" aria-label="Search residents" style="margin-bottom:14px">
+  ${list.map(r=>{const old=isStale(r),aw=isAway(r);return `<div class="card res ${old?'flag':''}"><span class="av">${r.name.split(' ').map(w=>w[0]).join('')}</span><div><h4>${esc(r.name)} · ${r.room}</h4><p>${esc(r.loc)} · ${ago(r.at)}${old?' · <b style="color:var(--coral)">check on</b>':''}${aw?' <span class="pill away">Away</span>':''}</p></div></div>`}).join('')||'<p class="empty">No one matches.</p>'}`;
+}
+const spark=w=>{const m=Math.max(6,...w);return `<span class="spark" aria-label="Activities per week: ${w.join(', ')}">${w.map(n=>`<i class="${n?'':'z'}" style="height:${Math.max(2,Math.round(n/m*30))}px"></i>`).join('')}</span>`};
+const dropped=r=>{const h=S.hist[r.id];return h&&h.w[0]+h.w[1]>=2&&h.last>=10};
+const never=r=>{const h=S.hist[r.id];return h&&h.w.every(n=>!n)};
+function insights(){
+  const H=S.hist,drop=S.res.filter(dropped),quiet=S.res.filter(never);
+  const max=Math.max(...Object.values(S.actTotals));
+  const aiPart=AI?`<div class="aibox"><button class="btn wide ${ai.insBusy?'busy':''}" id="aiIns"><span class="aip" style="background:var(--blueInk);color:var(--blue)">AI</span>${ai.insBusy?'Looking for patterns…':ai.ins?'Analyze again':'Analyze habits with AI'}</button>
+    ${ai.ins?`<div style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><p class="ans" style="flex:1;margin:0">${esc(ai.ins.summary||'')}</p>${sayBtn('ins',[ai.ins.summary,...(ai.ins.people||[]).map(p=>p.name+'. '+p.pattern+(p.next?' Try: '+p.next:'')+(p.buddy?' Buddy: '+p.buddy+'.':''))].filter(Boolean).join(' '),'en')}</div>
+      ${(ai.ins.people||[]).map(p=>`<div class="icard"><h4>${esc(p.name||'')}${p.room?' · '+esc(p.room):''}</h4><p>${esc(p.pattern||'')}</p>${p.next?`<p><b>Try:</b> ${esc(p.next)}</p>`:''}${p.buddy?`<p><b>Buddy:</b> ${esc(p.buddy)}</p>`:''}</div>`).join('')}
+      ${(ai.ins.building||[]).length?`<h4 style="margin:14px 0 4px;font-size:17px">Across the building</h4>${ai.ins.building.map(b=>`<p class="why" style="font-size:15px;color:var(--ink)">• ${esc(b)}</p>`).join('')}`:''}
+      <p class="why">Written by AI from the made-up history below. Patterns are a reason for a friendly visit, never a diagnosis.</p>`:''}
+    ${ai.err&&tab==='ins'?`<p class="why">${esc(ai.err)}</p>`:''}</div>`:'';
+  return `<h2>Habits and patterns</h2><p class="sub">Last 4 weeks · made-up history</p>${aiPart}
+  <h3 class="h3">Needs a friendly visit</h3>
+  ${drop.map(r=>{const h=H[r.id];return `<div class="card res flag"><span class="av">${r.name.split(' ').map(w=>w[0]).join('')}</span><div style="flex:1"><h4>${esc(r.name)} · ${r.room}</h4><p>Used to join ${esc(h.fav)}. No activity in ${h.last} days. ${h.meals} of 14 meals in the dining room this week.</p></div>${spark(h.w)}</div>`}).join('')||'<p class="empty">No one has dropped off.</p>'}
+  ${quiet.map(r=>{const h=H[r.id];return `<div class="card res"><span class="av">${r.name.split(' ').map(w=>w[0]).join('')}</span><div style="flex:1"><h4>${esc(r.name)} · ${r.room}</h4><p>Hasn’t joined an activity in 4 weeks, but eats in the dining room (${h.meals} of 14). May just like quiet.</p></div>${spark(h.w)}</div>`}).join('')}
+  <h3 class="h3">Activity turnout, 4 weeks</h3>
+  ${Object.entries(S.actTotals).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar"><span>${k}</span><div><i style="width:${Math.round(v/max*100)}%"></i></div><b>${v}</b></div>`).join('')}
+  <h3 class="h3">Everyone</h3>
+  <table class="tbl"><tr><th>Resident</th><th>Weekly</th><th style="text-align:right">Meals</th><th style="text-align:right">Last</th></tr>
+  ${[...S.res].sort((a,b)=>H[b.id].last-H[a.id].last).map(r=>{const h=H[r.id],f=dropped(r);return `<tr><td>${f?'<b style="color:var(--coral)">':''}${esc(r.name.split(' ')[0])} ${esc(r.name.split(' ').slice(1).join(' ')[0])}.${f?'</b>':''}</td><td>${spark(h.w)}</td><td class="n">${h.meals}/14</td><td class="n">${h.last>=30?'30+ d':h.last+' d'}</td></tr>`}).join('')}
+  </table>
+  <h3 class="h3">Repairs</h3>${S.repairHist.map(x=>`<p class="why" style="margin:0 0 6px;font-size:15px">• ${esc(x)}</p>`).join('')}`;
+}
+async function aiPhoto(file){
+  if(!AI||ai.photoBusy)return;
+  if(ai.photoUrl)URL.revokeObjectURL(ai.photoUrl);
+  ai.photoUrl=URL.createObjectURL(file);ai.photoBusy=true;ai.err='';render();
+  try{
+    const v=await AI.json(`A resident of an assisted living community took this photo to show maintenance a problem in their room.${draft.text.trim()?` They also wrote: """${draft.text}"""`:''} Reply with JSON only: {"category": one of ${JSON.stringify(CATS)}, "urgent": true or false, "note": "one or two clear sentences in English for maintenance describing the problem you can see"}. Mark urgent only for water leaking, no heat or cooling, a safety or fall risk, or a door that will not lock. Describe only what is visible or written; if the photo does not show a clear problem, say so in the note.`,{images:[file],modelTier:'default'});
+    draft.cat=CATS.includes(v&&v.category)?v.category:'Other';
+    draft.urgent=!!(v&&v.urgent);
+    if(v&&v.note)draft.text=String(v.note);
+    ai.fill=true;
+  }catch(e){ai.err=aiFail(e)}
+  ai.photoBusy=false;render();
+}
+function planView(){
+  const W=S.wishes;
+  return `<h2>Plan next week</h2><p class="sub">${W.length} wishes from residents · made-up</p>
+  ${AI?`<div class="aibox"><button class="btn wide ${ai.planBusy?'busy':''}" id="aiPlan"><span class="aip" style="background:var(--blueInk);color:var(--blue)">AI</span>${ai.planBusy?'Grouping wishes and planning…':ai.plan?'Plan again':'Plan next week from wishes'}</button>
+  ${ai.plan?`<div style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><p class="ans" style="flex:1;margin:0">${esc(ai.plan.summary||'')}</p>${sayBtn('plan',[ai.plan.summary,...(ai.plan.week||[]).map(x=>`${x.day}, ${x.time}: ${x.activity}.`)].join(' '),'en')}</div>
+  ${(ai.plan.groups||[]).length?`<h4 style="margin:14px 0 6px;font-size:17px">What residents asked for</h4><div class="chips">${ai.plan.groups.map(g=>`<span class="chip" style="display:inline-flex;align-items:center;cursor:default">${esc(g.theme||'')} · ${esc(String(g.count||''))}</span>`).join('')}</div>`:''}
+  <h4 style="margin:16px 0 6px;font-size:17px">Draft schedule</h4>
+  ${(ai.plan.week||[]).map(x=>`<div class="icard"><h4>${esc(x.day||'')} · ${esc(x.time||'')}</h4><p><b>${esc(x.activity||'')}</b>${x.where?' · '+esc(x.where):''}</p>${x.why?`<p>${esc(x.why)}</p>`:''}</div>`).join('')}
+  <p class="why">Drafted by AI from residents’ wishes and 4 weeks of turnout. Staff decide the final schedule.</p>`:''}
+  ${ai.err&&tab==='plan'?`<p class="why">${esc(ai.err)}</p>`:''}</div>`:''}
+  <h3 class="h3">Wishes</h3>${W.slice().reverse().map(w=>{const r=resBy(w.by);return `<div class="card" style="padding:12px 14px;margin-bottom:8px"><p style="margin:0">“${esc(w.text)}”</p><p class="sub" style="margin:4px 0 0;font-size:14px">${esc(r.name)} · Room ${r.room}</p></div>`}).join('')}`;
+}
+async function aiPlan(){
+  if(!AI||ai.planBusy)return;
+  ai.planBusy=true;ai.err='';render();
+  try{
+    const v=await AI.json(`You plan activities for an assisted living community. Group the residents' wishes below into themes, then draft next week's activities. Reply with JSON only:
+{"summary": "two short sentences on what residents want most", "groups": [{"theme": "short name", "count": number of wishes}], "week": [{"day": "Monday", "time": "10:00 AM", "activity": "", "where": "", "why": "one short reason, naming the wish it answers"}]}
+Plan 6 to 8 activities across Monday to Sunday. Keep the most popular current activities, answer the most-requested wishes first, and move low-turnout events to better times. Places available: Activity room, Dining room, Garden, Café corner, Library, Theater, Art studio. Use only the data below.
+
+Wishes:
+${S.wishes.map(w=>'- '+w.text).join('\n')}
+
+Current weekly activities and 4-week turnout: ${S.acts.map(a=>`${a.name} at ${fmt(a.t)} (${S.actTotals[a.name]||0})`).join(', ')}`,{modelTier:'default'});
+    ai.plan=v&&typeof v==='object'?v:null;
+    if(!ai.plan)ai.err='AI could not answer just now.';
+  }catch(e){ai.err=aiFail(e)}
+  ai.planBusy=false;render();
+}
+function family(){
+  const h=S.hist[ME],me=resBy(ME);
+  if(AI&&!ai.fam&&!ai.famBusy&&!ai.famTried){ai.famTried=true;setTimeout(aiFam,0)}
+  return `<h2>Updates about Dorothy</h2><p class="sub">For Dorothy’s family · Dorothy chose to share these</p>
+  <div class="aibox"><b style="display:block"><span class="aip">AI</span>This week</b>
+  ${ai.famBusy?'<p class="ans">Writing this week’s update…</p>':ai.fam?`<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><p class="ans" style="flex:1;margin:0">${esc(ai.fam)}</p>${sayBtn('fam',ai.fam,'en')}</div><p class="why">Drafted by AI from Dorothy’s week and checked by staff before it’s sent. No health details are ever shared.</p>`:AI?'':'<p class="why">AI updates appear here.</p>'}
+  ${AI&&!ai.famBusy?`<button class="btn ghost wide" id="aiFam" style="margin-top:12px">${ai.fam?'Write it again':'Write this week’s update'}</button>`:''}
+  ${ai.err&&tab==='fam'?`<p class="why">${esc(ai.err)}</p>`:''}</div>
+  <h3 class="h3">At a glance</h3>
+  <div class="sum"><div><b>${h.w[3]}</b><span>activities this week</span></div><div><b>${h.meals}/14</b><span>meals with friends</span></div><div><b>${S.reqs.filter(r=>r.by===ME&&r.st==='done').length}</b><span>repairs done</span></div></div>
+  <div class="card"><p style="margin:0"><b>Last check-in:</b> ${esc(me.loc)}, ${ago(me.at)}</p></div>
+  <h3 class="h3">Earlier</h3>
+  <div class="card"><p class="sub" style="margin:0 0 4px;font-size:14px">Last week</p><p style="margin:0">Dorothy joined Watercolor class twice and finished a painting of the garden. She also got her heating fixed.</p></div>`;
+}
+async function aiFam(){
+  if(!AI||ai.famBusy)return;
+  ai.famBusy=true;ai.err='';render();
+  const h=S.hist[ME],me=resBy(ME);
+  const going=S.acts.filter(a=>a.going.includes(ME)).map(a=>a.name).join(', ')||'none yet';
+  const reqs=S.reqs.filter(r=>r.by===ME).map(r=>`${r.cat}: ${r.st==='done'?'fixed':'in progress'}`).join('; ')||'none';
+  try{
+    const r=await AI(`Write a short, warm weekly update for the family of Dorothy, a resident at an assisted living community. Three or four sentences, plain words, from the community's staff. Mention her activities, meals with friends and any repairs. Never mention health, medication, mood or anything private. Use only the data below and add nothing. All data is made up.
+
+Activities this week: ${h.w[3]} (favorite: ${h.fav}); signed up today for: ${going}
+Meals in the dining room this week: ${h.meals} of 14
+Repairs: ${reqs}
+Last check-in: ${me.loc}`,{modelTier:'quick'});
+    ai.fam=String(r.text||'').trim();
+  }catch(e){ai.err=aiFail(e)}
+  ai.famBusy=false;render();
+}
+async function aiIns(){
+  if(!AI||ai.insBusy)return;
+  ai.insBusy=true;ai.err='';render();
+  const rows=S.res.map(r=>{const h=S.hist[r.id];return `${r.name}, room ${r.room}: activities per week (oldest to newest) ${h.w.join(',')}; favorite ${h.fav||'none'}; ${h.last>=30?'30+':h.last} days since last activity; ${h.meals} of 14 meals in dining room this week; ${h.room}% of check-ins in own room this week vs ${h.prev}% before; now: ${r.loc}`}).join('\n');
+  try{
+    const v=await AI.json(`You help staff at an assisted living community notice changes in residents' social habits so they can check in kindly. All data is made up for a prototype. Look at the 4 weeks of data and return JSON only, in this shape:
+{"summary": "two short sentences on the most important things", "people": [{"name": "", "room": "", "pattern": "what changed, with the numbers", "next": "one gentle, practical step for staff", "buddy": "for someone who stopped joining activities: the name of a resident who often goes to their favorite activity and could invite them, else empty"}], "building": ["2 to 4 short patterns across the building: activities, timing, maintenance"]}
+Put in people only the 2 to 4 residents whose pattern most needs attention, most important first, and you may include one positive change. Never guess at a medical or mental health cause and never use diagnostic words. Suggest human steps like a visit, an invitation from a friend, or asking what they would enjoy. Use only the data below.
+
+Residents:
+${rows}
+
+Activity turnout, 4 weeks: ${Object.entries(S.actTotals).map(([k,v])=>k+' '+v).join(', ')}
+Repairs: ${S.repairHist.join('; ')}`,{modelTier:'default'});
+    ai.ins=v&&typeof v==='object'?v:null;
+    if(!ai.ins)ai.err='AI could not answer just now.';
+  }catch(e){ai.err=aiFail(e)}
+  ai.insBusy=false;render();
+}
+async function aiTry(){
+  if(!AI||ai.tryBusy)return;
+  ai.tryBusy=true;ai.err='';render();
+  const h=S.hist[ME];
+  try{
+    const r=await AI(`You are CareCompanion, a friendly helper in an assisted living app. Suggest ONE activity from today's schedule for Dorothy that she has not signed up for yet, in two short, warm sentences, and say why it might suit her. If she is signed up for everything still to come, suggest she bring a friend. Use only the data below.${inLang()}\n\nDorothy's habits: favorite is ${h.fav}; about ${Math.round(h.w.reduce((a,b)=>a+b)/4)} activities a week. The time now is ${fmt(nowMin())}.\n\nToday's schedule:\n${cal()}`,{modelTier:'quick'});
+    ai.tryTxt=String(r.text||'').trim();
+  }catch(e){ai.err=aiFail(e)}
+  ai.tryBusy=false;render();
+}
+function render(){
+  renderTabs();
+  if(role==='fam')tab='fam';else if(tab==='fam'||(role==='res'&&(tab==='ins'||tab==='plan')))tab='today';
+  main.innerHTML=tab==='fam'?family():tab==='today'?today():tab==='reqs'?reqs():tab==='ins'?insights():tab==='plan'?planView():where();
+  document.getElementById('asRes').setAttribute('aria-pressed',role==='res');
+  document.getElementById('asStaff').setAttribute('aria-pressed',role==='staff');
+  document.getElementById('asFam').setAttribute('aria-pressed',role==='fam');
+}
+let tt;
+function toast(msg){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.getElementById('phone').appendChild(el)}el.textContent=msg;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2200)}
+document.getElementById('asRes').onclick=()=>{role='res';tab='today';render()};
+document.getElementById('asStaff').onclick=()=>{role='staff';tab='today';render()};
+document.getElementById('asFam').onclick=()=>{role='fam';tab='fam';render()};
+tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render();main.scrollTop=0}};
+main.addEventListener('change',e=>{
+  if(e.target.id==='lang'){lang=e.target.value;ai.ans='';ai.tryTxt='';render()}
+  if(e.target.id==='photo'&&e.target.files[0])aiPhoto(e.target.files[0]);
+});
+main.addEventListener('input',e=>{
+  if(e.target.id==='rtext')draft.text=e.target.value;
+  if(e.target.id==='rurg')draft.urgent=e.target.checked;
+  if(e.target.id==='askq')ai.ask=e.target.value;
+  if(e.target.id==='wish')wishDraft=e.target.value;
+  if(e.target.id==='q'){q=e.target.value;const pos=e.target.selectionStart;render();const i=document.getElementById('q');i.focus();i.setSelectionRange(pos,pos)}
+});
+main.onclick=e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.go){const a=S.acts.find(x=>x.id===t.dataset.go);const i=a.going.indexOf(ME);if(i<0){a.going.push(ME);toast('You’re on the list for '+a.name)}else a.going.splice(i,1);save();render()}
+  else if(t.dataset.cat){draft.cat=t.dataset.cat;render()}
+  else if(t.id==='send'){
+    if(!draft.cat){toast('Pick what needs fixing first');return}
+    S.reqs.push({id:'q'+Date.now(),by:ME,cat:draft.cat,text:draft.text.trim()||'No details given.',urgent:draft.urgent,st:'new',at:Date.now()});
+    draft={cat:'',text:'',urgent:false};save();render();toast('Request sent. Staff can see it now.')
+  }
+  else if(t.dataset.adv){const r=S.reqs.find(x=>x.id===t.dataset.adv);r.st=r.st==='new'?'asg':'done';save();render();toast(r.st==='done'?'Marked done. The resident sees it.':'Assigned to maintenance')}
+  else if(t.id==='askGo')askToday();
+  else if(t.id==='aiFill')aiFill();
+  else if(t.id==='aiSum')aiSum();
+  else if(t.id==='aiIns')aiIns();
+  else if(t.dataset.say){if(ttsOn){TTS.stop();return}speak(sayTxt[t.dataset.say],sayCode[t.dataset.say])}
+  else if(t.id==='talk'){
+    if(talk.on){DICT.stop().catch(()=>{});return}
+    if(ttsOn)TTS.stop();
+    talk.on=true;talk.text='';talk.part='';
+    DICT.start().catch(e=>{talk.on=false;render();toast(e&&e.code==='not_granted'?'Microphone is off. You can type instead.':'Could not start listening')});
+    render();
+  }
+  else if(t.id==='aiTry')aiTry();
+  else if(t.dataset.who){openAct=openAct===t.dataset.who?'':t.dataset.who;render()}
+  else if(t.id==='aiPlan')aiPlan();
+  else if(t.id==='aiFam'){ai.fam='';aiFam()}
+  else if(t.id==='wishSend'){if(!wishDraft.trim()){toast('Write your wish first');return}S.wishes.push({by:ME,text:wishDraft.trim()});wishDraft='';save();render();toast('Thank you! Staff will see your wish.')}
+  else if(t.id==='readDay'){
+    if(ttsOn){TTS.stop();return}
+    const n=nowMin(),left=S.acts.filter(a=>a.t+60>=n);
+    const txt=left.length?'Here is what’s left today. '+left.map(a=>`At ${fmt(a.t)}, ${a.name}, in the ${a.where}.`).join(' '):'All of today’s activities are finished. See you tomorrow.';
+    if(lang!=='en'&&AI){toast('Translating…');AI(`Translate this into ${LN()} for an older reader, warmly and simply. Reply with the translation only.\n\n${txt}`,{modelTier:'quick'}).then(r=>speak(String(r.text||txt),lang)).catch(()=>speak(txt,'en'))}
+    else speak(txt,'en');
+  }
+  else if(t.id==='mic'||t.id==='wishMic'){
+    if(dictOn){DICT.stop().catch(()=>{});return}
+    dictTo=t.id==='wishMic'?'wish':'repair';
+    DICT.start().catch(e=>toast(e&&e.code==='not_granted'?'Microphone is off. You can type instead.':'Could not start listening'));
+  }
+  else if(t.dataset.place){const me=resBy(ME);me.loc=t.dataset.place;me.at=Date.now();save();render();toast('Checked in: '+me.loc)}
+};
+const sheet=document.getElementById('sheet'),panel=document.getElementById('panel');
+let fb={score:0};
+function fbRender(){
+  panel.innerHTML=`<h3 id="sheetTitle">How was it?</h3><p class="sub">Your feedback goes straight into the project log.</p>
+  <span class="lbl" style="margin-top:0">How easy was it to use?</span>
+  <div class="stars">${[1,2,3,4,5].map(n=>`<button data-score="${n}" aria-pressed="${fb.score===n}" aria-label="${n} out of 5">${n}</button>`).join('')}</div>
+  <p class="sub" style="margin:6px 0 0;font-size:14px">1 is hard, 5 is easy</p>
+  <label class="lbl" for="fbTask">What were you trying to do?</label><input type="text" id="fbTask" placeholder="For example: send a repair request">
+  <label class="lbl" for="fbText">What should change?</label><textarea id="fbText"></textarea>
+  <div style="display:flex;gap:10px;margin-top:14px"><button class="btn ghost" id="fbClose" style="flex:1">Close</button><button class="btn" id="fbSave" style="flex:2">Send feedback</button></div>
+  ${S.fb.length?`<h3 style="font-size:19px;margin:22px 0 4px">Saved on this device (${S.fb.length})</h3>${S.fb.map(f=>`<div class="fbl"><b>${f.score}/5</b> · ${esc(f.role)} · ${esc(f.task||'no task given')}<br>${esc(f.text||'no comment')}</div>`).join('')}<button class="btn ghost wide" id="fbCopy" style="margin-top:8px">Copy all feedback</button>`:''}`;
+}
+document.getElementById('fbBtn').onclick=()=>{fb={score:0};fbRender();sheet.classList.add('open');panel.querySelector('button').focus()};
+sheet.onclick=e=>{
+  if(e.target===sheet||e.target.id==='fbClose'){sheet.classList.remove('open');return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.score){fb.score=+b.dataset.score;panel.querySelectorAll('[data-score]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.score===fb.score))}
+  if(b.id==='fbSave'){
+    if(!fb.score){toast('Pick a number from 1 to 5');return}
+    S.fb.push({score:fb.score,role:role==='res'?'Resident view':'Staff view',task:document.getElementById('fbTask').value.trim(),text:document.getElementById('fbText').value.trim(),at:new Date().toLocaleString()});
+    save();sheet.classList.remove('open');toast('Thank you! Feedback saved.')
+  }
+  if(b.id==='fbCopy'){
+    const txt=S.fb.map((f,i)=>`#${i+1} ${f.at} | ${f.role} | ease ${f.score}/5 | task: ${f.task||'-'} | comment: ${f.text||'-'}`).join('\n');
+    navigator.clipboard.writeText(txt).then(()=>toast('Copied. Paste it into your log.'),()=>toast('Copy was blocked here'))
+  }
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')sheet.classList.remove('open')});
+document.getElementById('reset').onclick=()=>{S=seed();save();role='res';tab='today';draft={cat:'',text:'',urgent:false};q='';Object.assign(ai,{ask:'',ans:'',sum:'',fill:false,err:'',ins:null,tryTxt:'',plan:null,fam:'',famTried:false});wishDraft='';render();toast('Demo reset')};
+main.addEventListener('keydown',e=>{if(e.target.id==='askq'&&e.key==='Enter'){e.preventDefault();askToday()}});
+async function askToday(auto){
+  if(!AI||ai.busy)return;
+  if(!ai.ask.trim()){toast('Type a question first');return}
+  ai.busy=true;ai.err='';render();
+  try{
+    const r=await AI(`You are CareCompanion, a friendly helper in an assisted living community's app. A resident named Dorothy is asking a question. Answer in one to three short, warm sentences, in plain words, using only today's schedule below. If the answer is not in the schedule, say so kindly and suggest asking the front desk. The time now is ${fmt(nowMin())}.${inLang()}\n\nToday's schedule:\n${cal()}\n\nDorothy's question: ${ai.ask}`,{modelTier:'quick'});
+    ai.ans=String(r.text||'').trim();
+    if(auto&&ai.ans)speak(ai.ans,lang);
+  }catch(e){ai.err=aiFail(e)}
+  ai.busy=false;render();
+}
+async function aiFill(){
+  if(!AI||ai.fillBusy)return;
+  if(!draft.text.trim()){toast('Type or say what’s wrong first');return}
+  ai.fillBusy=true;ai.err='';render();
+  try{
+    const v=await AI.json(`Turn an assisted living resident's repair request into a work order for the maintenance team. Reply with JSON only, in this shape: {"category": one of ${JSON.stringify(CATS)}, "urgent": true or false, "note": "one clear sentence for maintenance"}. Mark urgent only for water leaking, no heat or cooling, a safety or fall risk, a door that will not lock, or anything that cannot wait until tomorrow. Keep every detail the resident gave in the note, and add nothing they did not say. Write the note in English, even if the resident wrote in another language.\n\nResident's words: """${draft.text}"""`,{modelTier:'quick'});
+    draft.cat=CATS.includes(v&&v.category)?v.category:'Other';
+    draft.urgent=!!(v&&v.urgent);
+    if(v&&v.note)draft.text=String(v.note);
+    ai.fill=true;
+  }catch(e){ai.err=aiFail(e)}
+  ai.fillBusy=false;render();
+}
+async function aiSum(){
+  if(!AI||ai.sumBusy)return;
+  ai.sumBusy=true;ai.err='';render();
+  const open=S.reqs.filter(r=>r.st!=='done').map(r=>{const w=resBy(r.by);return `${r.st==='new'?'NEW':'ASSIGNED'}${r.urgent?' URGENT':''}: ${r.cat}, ${w.name} room ${w.room}: ${r.text} (${ago(r.at)})`}).join('\n')||'none';
+  const chk=S.res.filter(isStale).map(r=>`${r.name} room ${r.room}, last at ${r.loc} ${ago(r.at)}`).join('\n')||'none';
+  const aw=S.res.filter(isAway).map(r=>`${r.name}: ${r.loc}`).join('\n')||'none';
+  const n=nowMin(),left=S.acts.filter(a=>a.t+60>=n).map(a=>`${fmt(a.t)} ${a.name}, ${a.where}, ${a.going.length} signed up`).join('\n')||'none';
+  try{
+    const r=await AI(`Write a short shift handoff for staff at an assisted living community. Plain text, no markdown, at most 5 lines, each starting with "- ". Order: urgent or new repairs first, then residents to check on, then activities still to come. Mention residents who are away only in one short line. Use only the data below and add nothing.\n\nOpen repair requests:\n${open}\n\nNot checked in for 3+ hours:\n${chk}\n\nAway with a known reason:\n${aw}\n\nActivities still to come:\n${left}`,{modelTier:'quick'});
+    ai.sum=String(r.text||'').trim();
+  }catch(e){ai.err=aiFail(e)}
+  ai.sumBusy=false;render();
+}
+render();
+if(window.claude&&typeof window.claude.use==='function'){
+  claude.use('sample').then(s=>{if(!s)return;AI=s;render();Promise.resolve(s.limits&&s.limits()).then(l=>{if(l&&l.images){imgOK=true;render()}}).catch(()=>{})}).catch(()=>{});
+  claude.use('tts').then(t=>{if(!t)return;TTS=t;t.onState(({state})=>{ttsOn=state==='speaking';render()});render()}).catch(()=>{});
+  claude.use('dictation').then(d=>{if(!d)return;DICT=d;
+    d.onPartial(({text})=>{if(!talk.on)return;talk.part=text;const el=document.getElementById('talkLive');if(el)el.textContent=(talk.text+' '+text).trim()});
+    d.onFinal(({text})=>{if(talk.on){talk.text=(talk.text+' '+text).trim();talk.part='';return}if(dictTo==='wish'){wishDraft=(wishDraft?wishDraft.trim()+' ':'')+text;const w=document.getElementById('wish');if(w)w.value=wishDraft;return}draft.text=(draft.text?draft.text.trim()+' ':'')+text;const el=document.getElementById('rtext');if(el)el.value=draft.text});
+    d.onState(({state})=>{dictOn=state==='listening';if(state==='idle'&&talk.on){talk.on=false;const q=(talk.text+' '+talk.part).trim();talk.part='';if(q){ai.ask=q;render();askToday(true);return}}render()});render()}).catch(()=>{});
+}
+setInterval(()=>{if(!sheet.classList.contains('open')&&document.activeElement?.tagName!=='TEXTAREA'&&document.activeElement?.tagName!=='INPUT')render()},60000);
+}
+</script>
+</body>
+</html>
